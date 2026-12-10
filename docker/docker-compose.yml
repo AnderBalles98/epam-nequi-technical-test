@@ -1,0 +1,67 @@
+# Docker Compose for epam-nequi-technical-test.
+#
+# Exactly two services: the app (built from the project-root context via
+# docker/Dockerfile) and PostgreSQL. Both share a single internal network
+# `backend`, which carries the app -> db:5432 traffic. The app is still
+# reachable from the host through its published port
+# (${APP_PORT:-8080}:8080); the db remains unreachable from the host because
+# it has no `ports:` mapping.
+#
+# Run from the project root:
+#   docker compose -f docker/docker-compose.yml up --build
+# Override tunables by copying .env.example to .env (same directory) or by
+# exporting the variables in the shell.
+
+name: epam-nequi-technical-test
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-franquicias}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      # The data dir is container-local (no named volume), so the DDL script
+      # runs on EVERY container start and the DB starts empty each time.
+      - ./postgres/conf/init-postgresql.sql:/docker-entrypoint-initdb.d/01-init-postgresql.sql:ro
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-franquicias}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    # No `ports:` on purpose: the DB must never be exposed to the host.
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: epam-nequi-technical-test:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Same variable names application.yaml reads (r2dbc:postgresql://...).
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-franquicias}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      # Only the app is published; the host reaches it here.
+      - "${APP_PORT:-8080}:8080"
+    networks:
+      - backend
+    restart: unless-stopped
+    # No container healthcheck: the JRE image ships no curl/wget and the app
+    # exposes no actuator endpoint (documented in docker/Dockerfile).
+
+networks:
+  # internal: true -> no gateway to the outside; containers attached here can
+  # still reach each other, which is all app -> db needs.
+  backend:
+    internal: true

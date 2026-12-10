@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>{@code spring.r2dbc.username} / {@code spring.r2dbc.password} are
  *       env-var placeholders, never literal secrets committed to source.</li>
  *   <li>{@code spring.sql.init.mode} is {@code never}: the PostgreSQL DDL
- *       ({@code schema-postgresql.sql}) is applied by the deployment
+ *       ({@code docker/postgres/conf/init-postgresql.sql}) is applied by the deployment
  *       (container {@code docker-entrypoint-initdb.d}), not by the app.</li>
  *   <li>Production config declares no H2 console settings.</li>
  *   <li>No H2 R2DBC URL leaks into the production config (guard against

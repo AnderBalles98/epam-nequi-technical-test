@@ -1,7 +1,8 @@
 -- H2 2.x DDL for tests (in-memory H2 via r2dbc-h2).
 -- Optimistic locking (version column) exists only on product: it is the only
 -- table with concurrent updates; franchise and branch have no update operations.
--- The PostgreSQL equivalent (schema-postgresql.sql) is added in a later subtask.
+-- The PostgreSQL equivalent is docker/postgres/conf/init-postgresql.sql (the
+-- deployment schema-of-record mounted into the Postgres container).
 -- DROP statements make the script re-runnable: the in-memory DB lives for the whole
 -- JVM thanks to DB_CLOSE_DELAY=-1, while Spring may create a fresh application
 -- context (and therefore a fresh initializer) per test class.

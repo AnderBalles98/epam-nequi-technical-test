@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,8 +22,9 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Proves, without a PostgreSQL server, that {@code schema-postgresql.sql} is
- * structurally equivalent to {@code schema-h2.sql}: same tables, same columns
+ * Proves, without a PostgreSQL server, that the deployment PostgreSQL script
+ * ({@code docker/postgres/conf/init-postgresql.sql}) is structurally
+ * equivalent to {@code schema-h2.sql}: same tables, same columns
  * (with the same type family), same unique constraints, same foreign keys,
  * the same stock check constraint and the same supporting indexes.
  *
@@ -35,7 +38,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SchemaScriptEquivalenceTest {
 
     private static final String H2_SCRIPT_LOCATION = "classpath:schema-h2.sql";
-    private static final String POSTGRESQL_SCRIPT_LOCATION = "classpath:schema-postgresql.sql";
+    // Deployment configuration folder, read from disk relative to the project
+    // root (the same style RuntimeDataSourceConfigurationTest uses for
+    // src/main/resources/application.yaml); the H2 script stays on the classpath.
+    private static final String POSTGRESQL_SCRIPT_LOCATION =
+            Path.of("docker", "postgres", "conf", "init-postgresql.sql").toString();
 
     private static final String TABLE_FRANCHISE = "franchise";
     private static final String TABLE_BRANCH = "branch";
@@ -258,16 +265,29 @@ class SchemaScriptEquivalenceTest {
     }
 
     private String readScript(String classpathLocation) {
-        String resourcePath = classpathLocation.startsWith("classpath:")
-                ? classpathLocation.substring("classpath:".length())
-                : classpathLocation;
-        try (InputStream in = getClass().getClassLoader().getResourceAsStream(resourcePath)) {
-            assertThat(in)
-                    .as("Script %s must exist on the test classpath (resource %s)", classpathLocation, resourcePath)
-                    .isNotNull();
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        if (classpathLocation.startsWith("classpath:")) {
+            String resourcePath = classpathLocation.substring("classpath:".length());
+            try (InputStream in = getClass().getClassLoader().getResourceAsStream(resourcePath)) {
+                assertThat(in)
+                        .as("Script %s must exist on the test classpath (resource %s)", classpathLocation, resourcePath)
+                        .isNotNull();
+                return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Could not read script " + classpathLocation, e);
+            }
+        }
+        // File-system location: resolved relative to the project root, which is
+        // Maven's working directory when tests run (same convention as the
+        // Path.of("src", "main", "resources", ...) lookup in
+        // RuntimeDataSourceConfigurationTest).
+        Path scriptPath = Path.of(classpathLocation);
+        try {
+            assertThat(scriptPath)
+                    .as("Script %s must exist relative to the project root", scriptPath)
+                    .exists();
+            return Files.readString(scriptPath, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not read script " + classpathLocation, e);
+            throw new UncheckedIOException("Could not read script " + scriptPath, e);
         }
     }
 

@@ -1,0 +1,23 @@
+# Build context is the project root (docker build -f docker/Dockerfile ... .).
+# Do NOT exclude pom.xml, src/, mvnw, mvnw.cmd or .mvn/ — the build needs them.
+
+# Build output (rebuilt inside the image)
+target/
+
+# VCS and IDE
+.git/
+.gitattributes
+.idea/
+
+# Tooling / local session artifacts
+.data-session/
+graphify-out/
+.pi/
+.docs/
+
+# Deployment config is not needed to build the image
+docker/
+
+# Docs not needed at build time
+*.md
+HELP.md

@@ -18,9 +18,10 @@ spring:
       max-idle-time: 10m
       max-life-time: 30m
 
-  # The PostgreSQL DDL (src/test/resources/schema-postgresql.sql, the schema of
+  # The PostgreSQL DDL (docker/postgres/conf/init-postgresql.sql, the schema of
   # record) is applied by the deployment, NOT by the application: the Postgres
-  # container runs it once through docker-entrypoint-initdb.d on first start.
+  # container mounts it and runs it once through /docker-entrypoint-initdb.d/
+  # on first start.
   # The app therefore never executes schema scripts at boot (no schema.sql in
   # src/main/resources on purpose), which keeps startup idempotent and avoids
   # racing concurrent replicas over DDL.
