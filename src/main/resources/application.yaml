@@ -1,3 +1,29 @@
 spring:
   application:
     name: epam-nequi-technical-test
+
+  # Production datasource: PostgreSQL via R2DBC.
+  # Every connection parameter is an env-var placeholder with a localhost
+  # default, so the same artifact runs in any deployment without editing this
+  # file (locked by RuntimeDataSourceConfigurationTest).
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:franquicias}
+    # Credentials come from the environment; no literal secrets in source.
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    # r2dbc-pool is auto-configured by spring-boot-starter-data-r2dbc;
+    # keep the defaults tuned for a single-service container deployment.
+    pool:
+      enabled: true
+      max-idle-time: 10m
+      max-life-time: 30m
+
+  # The PostgreSQL DDL (src/test/resources/schema-postgresql.sql, the schema of
+  # record) is applied by the deployment, NOT by the application: the Postgres
+  # container runs it once through docker-entrypoint-initdb.d on first start.
+  # The app therefore never executes schema scripts at boot (no schema.sql in
+  # src/main/resources on purpose), which keeps startup idempotent and avoids
+  # racing concurrent replicas over DDL.
+  sql:
+    init:
+      mode: never
