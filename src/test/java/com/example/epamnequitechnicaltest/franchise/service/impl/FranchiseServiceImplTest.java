@@ -1,10 +1,12 @@
 package com.example.epamnequitechnicaltest.franchise.service.impl;
 
 import com.example.epamnequitechnicaltest.franchise.domain.Franchise;
+import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseResponse;
 import com.example.epamnequitechnicaltest.franchise.mapper.FranchiseMapper;
 import com.example.epamnequitechnicaltest.franchise.repository.FranchiseRepository;
+import com.example.epamnequitechnicaltest.shared.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -21,6 +23,7 @@ import reactor.test.StepVerifier;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -147,6 +150,61 @@ class FranchiseServiceImplTest {
                     .verify();
 
             verify(franchiseRepository, times(1)).save(entityToSave);
+        }
+    }
+
+    @Nested
+    @DisplayName("renameFranchise")
+    class RenameFranchise {
+
+        private static final Long EXISTING_ID = 1L;
+        private static final FranchiseRenameRequest RENAME_REQUEST = new FranchiseRenameRequest("New");
+
+        @Test
+        @DisplayName("updates the existing franchise name and returns the renamed response")
+        void shouldRenameFranchiseAndReturnResponseWhenFranchiseExists() {
+            Franchise existing = Franchise.builder().id(EXISTING_ID).name("Old").build();
+            Franchise renamed = Franchise.builder().id(EXISTING_ID).name("New").build();
+            FranchiseResponse expectedResponse = new FranchiseResponse(EXISTING_ID, "New");
+
+            when(franchiseRepository.findById(EXISTING_ID)).thenReturn(Mono.just(existing));
+            when(franchiseRepository.save(any(Franchise.class))).thenReturn(Mono.just(renamed));
+            when(franchiseMapper.toResponse(renamed)).thenReturn(expectedResponse);
+
+            StepVerifier.create(franchiseService.renameFranchise(EXISTING_ID, RENAME_REQUEST))
+                    .expectNext(expectedResponse)
+                    .verifyComplete();
+
+            ArgumentCaptor<Franchise> savedCaptor = ArgumentCaptor.forClass(Franchise.class);
+            verify(franchiseRepository, times(1)).findById(EXISTING_ID);
+            verify(franchiseRepository, times(1)).save(savedCaptor.capture());
+            assertThat(savedCaptor.getValue().getId()).isEqualTo(EXISTING_ID);
+            assertThat(savedCaptor.getValue().getName()).isEqualTo("New");
+        }
+
+        @Test
+        @DisplayName("fails with ResourceNotFoundException when the franchise does not exist")
+        void shouldFailWithResourceNotFoundExceptionWhenFranchiseDoesNotExist() {
+            when(franchiseRepository.findById(EXISTING_ID)).thenReturn(Mono.empty());
+
+            StepVerifier.create(franchiseService.renameFranchise(EXISTING_ID, RENAME_REQUEST))
+                    .expectErrorMatches(error -> error instanceof ResourceNotFoundException
+                            && error.getMessage().contains(String.valueOf(EXISTING_ID)))
+                    .verify();
+
+            verify(franchiseRepository, times(0)).save(any(Franchise.class));
+        }
+
+        @Test
+        @DisplayName("propagates the error when findById fails")
+        void shouldPropagateErrorWhenFindByIdFails() {
+            when(franchiseRepository.findById(EXISTING_ID)).thenReturn(Mono.error(new IllegalStateException("db down")));
+
+            StepVerifier.create(franchiseService.renameFranchise(EXISTING_ID, RENAME_REQUEST))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            verify(franchiseRepository, times(0)).save(any(Franchise.class));
         }
     }
 }

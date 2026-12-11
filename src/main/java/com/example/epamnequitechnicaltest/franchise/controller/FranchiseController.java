@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.controller;
 
+import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseResponse;
 import com.example.epamnequitechnicaltest.franchise.dto.TopStockProductResponse;
@@ -12,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -57,6 +59,23 @@ public class FranchiseController {
     @GetMapping
     public Mono<List<FranchiseResponse>> findAllFranchises() {
         return franchiseService.getAllFranchises();
+    }
+
+    /**
+     * Replaces the franchise name (PUT semantics; the rename request carries
+     * a single mandatory field). Responds with 200 and the updated franchise
+     * representation, 400 {@code application/problem+json} when the name is
+     * blank, and 404 when the franchise does not exist.
+     *
+     * @param franchiseId identifier of the franchise to rename
+     * @param request     the validated rename payload
+     * @return a {@code Mono} emitting the updated franchise representation
+     */
+    @PutMapping("/{franchiseId}")
+    public Mono<FranchiseResponse> renameFranchise(
+            @PathVariable Long franchiseId,
+            @Valid @RequestBody FranchiseRenameRequest request) {
+        return franchiseService.renameFranchise(franchiseId, request);
     }
 
     /**

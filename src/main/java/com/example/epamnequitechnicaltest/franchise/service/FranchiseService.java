@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.service;
 
+import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseResponse;
 import reactor.core.publisher.Mono;
@@ -26,4 +27,15 @@ public interface FranchiseService {
      * @return a {@code Mono} emitting the response of every franchise, possibly empty
      */
     Mono<List<FranchiseResponse>> getAllFranchises();
+
+    /**
+     * Renames an existing franchise. Uses PUT semantics: the request carries the
+     * single mandatory name attribute, so it fully replaces the stored value.
+     *
+     * @param franchiseId the identifier of the franchise to rename
+     * @param request the rename payload, validated upstream
+     * @return a {@code Mono} emitting 200-worthy response of the renamed franchise;
+     *         errors with {@code ResourceNotFoundException} when the franchise does not exist
+     */
+    Mono<FranchiseResponse> renameFranchise(Long franchiseId, FranchiseRenameRequest request);
 }

@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.controller;
 
+import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseResponse;
 import com.example.epamnequitechnicaltest.franchise.dto.TopStockProductResponse;
@@ -23,6 +24,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -112,6 +114,69 @@ class FranchiseControllerTest {
                     .json("[]");
 
             verify(franchiseService, times(1)).getAllFranchises();
+        }
+    }
+
+    @Nested
+    @DisplayName("renameFranchise")
+    class RenameFranchise {
+
+        @Test
+        @DisplayName("shouldReturnRenamedFranchiseWhenNameIsValid")
+        void shouldReturnRenamedFranchiseWhenNameIsValid() {
+            when(franchiseService.renameFranchise(eq(FRANCHISE_ID), any()))
+                    .thenReturn(Mono.just(new FranchiseResponse(FRANCHISE_ID, "Nequi Nuevo")));
+
+            ArgumentCaptor<FranchiseRenameRequest> captor =
+                    ArgumentCaptor.forClass(FranchiseRenameRequest.class);
+
+            webTestClient.put()
+                    .uri(FRANCHISES_PATH + "/" + FRANCHISE_ID)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"Nequi Nuevo\"}")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectHeader().doesNotExist("Location")
+                    .expectBody()
+                    .jsonPath("$.id").isEqualTo(FRANCHISE_ID)
+                    .jsonPath("$.name").isEqualTo("Nequi Nuevo");
+
+            verify(franchiseService, times(1)).renameFranchise(eq(FRANCHISE_ID), captor.capture());
+            assertThat(captor.getValue().name()).isEqualTo("Nequi Nuevo");
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus400WhenNameIsBlank")
+        void shouldReturnProblemDetailWithStatus400WhenNameIsBlank() {
+            webTestClient.put()
+                    .uri(FRANCHISES_PATH + "/" + FRANCHISE_ID)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"   \"}")
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .expectBody()
+                    .jsonPath("$.errors[0].field").isEqualTo("name");
+
+            verify(franchiseService, times(0)).renameFranchise(any(), any());
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus404WhenFranchiseDoesNotExist")
+        void shouldReturnProblemDetailWithStatus404WhenFranchiseDoesNotExist() {
+            when(franchiseService.renameFranchise(eq(FRANCHISE_ID), any()))
+                    .thenReturn(Mono.error(new ResourceNotFoundException("Franchise", FRANCHISE_ID)));
+
+            webTestClient.put()
+                    .uri(FRANCHISES_PATH + "/" + FRANCHISE_ID)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"Nequi Nuevo\"}")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .expectBody()
+                    .jsonPath("$.detail").value(detail ->
+                            org.assertj.core.api.Assertions.assertThat((String) detail).contains("Franchise"));
         }
     }
 
