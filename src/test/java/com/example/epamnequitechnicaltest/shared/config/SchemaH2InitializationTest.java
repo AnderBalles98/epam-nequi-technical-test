@@ -27,6 +27,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestSchemaConfiguration.class)
 class SchemaH2InitializationTest {
 
+    // Table names are stored exactly as schema-h2.sql declares them:
+    // quoted-lowercase for franchise/branch/product (so the quoted-lowercase
+    // table references Spring Data R2DBC emits resolve), which makes H2's
+    // information_schema report them lowercase. Column names stay uppercase
+    // because the DDL declares them unquoted and default H2 mode folds
+    // unquoted column definitions to UPPER CASE.
     private static final String COLUMNS_SQL = """
             SELECT COLUMN_NAME FROM information_schema.columns
             WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_NAME = '%s'
@@ -69,7 +75,7 @@ class SchemaH2InitializationTest {
     @Test
     @DisplayName("Schema script creates the franchise table with its expected columns")
     void shouldCreateFranchiseTableWithExpectedColumnsWhenSchemaScriptRuns() {
-        String sql = COLUMNS_SQL.formatted("FRANCHISE");
+        String sql = COLUMNS_SQL.formatted("franchise");
 
         StepVerifier.create(DatabaseClient.create(connectionFactory).sql(sql)
                         .map(row -> row.get("COLUMN_NAME", String.class))
@@ -83,7 +89,7 @@ class SchemaH2InitializationTest {
     @Test
     @DisplayName("Schema script creates the branch table with its expected columns")
     void shouldCreateBranchTableWithExpectedColumnsWhenSchemaScriptRuns() {
-        String sql = COLUMNS_SQL.formatted("BRANCH");
+        String sql = COLUMNS_SQL.formatted("branch");
 
         Set<String> columns = queryColumnNames(sql);
 
@@ -94,7 +100,7 @@ class SchemaH2InitializationTest {
     @Test
     @DisplayName("Schema script creates the product table with its expected columns")
     void shouldCreateProductTableWithExpectedColumnsWhenSchemaScriptRuns() {
-        String sql = COLUMNS_SQL.formatted("PRODUCT");
+        String sql = COLUMNS_SQL.formatted("product");
 
         Set<String> columns = queryColumnNames(sql);
 
@@ -112,7 +118,7 @@ class SchemaH2InitializationTest {
 
         Set<String> tablesWithVersion = queryColumnNames(sql, "TABLE_NAME");
 
-        assertThat(tablesWithVersion).containsExactly("PRODUCT");
+        assertThat(tablesWithVersion).containsExactly("product");
     }
 
     @Test
@@ -153,8 +159,8 @@ class SchemaH2InitializationTest {
     @Test
     @DisplayName("Indexes on branch.franchise_id and product.branch_id exist")
     void shouldCreateIndexesOnForeignKeyColumnsWhenSchemaScriptRuns() {
-        Set<String> branchIndexes = queryIndexNames(INDEXES_SQL.formatted("BRANCH"));
-        Set<String> productIndexes = queryIndexNames(INDEXES_SQL.formatted("PRODUCT"));
+        Set<String> branchIndexes = queryIndexNames(INDEXES_SQL.formatted("branch"));
+        Set<String> productIndexes = queryIndexNames(INDEXES_SQL.formatted("product"));
 
         assertThat(branchIndexes).contains("IDX_BRANCH_FRANCHISE_ID");
         assertThat(productIndexes).contains("IDX_PRODUCT_BRANCH_ID");

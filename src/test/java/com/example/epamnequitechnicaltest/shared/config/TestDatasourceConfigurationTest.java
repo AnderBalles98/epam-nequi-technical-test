@@ -18,7 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Characterization test that locks the test datasource contract declared in
  * {@code src/test/resources/application.yaml}: every {@code @SpringBootTest}
  * in this module must run against the in-memory H2 database with
- * {@code DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}, so the schema executed by
+ * {@code DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;CASE_INSENSITIVE_IDENTIFIERS=TRUE},
+ * so the schema executed by
  * {@link TestSchemaConfiguration} and the data written by tests survive across
  * connections and never depend on the JVM-exit lifecycle.
  */
@@ -28,7 +29,7 @@ class TestDatasourceConfigurationTest {
     private static final String R2DBC_URL_PROPERTY = "spring.r2dbc.url";
 
     private static final String EXPECTED_H2_URL =
-            "r2dbc:h2:mem:///franquicias_test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE";
+            "r2dbc:h2:mem:///franquicias_test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;CASE_INSENSITIVE_IDENTIFIERS=TRUE";
 
     @Autowired
     private ConnectionFactory connectionFactory;
