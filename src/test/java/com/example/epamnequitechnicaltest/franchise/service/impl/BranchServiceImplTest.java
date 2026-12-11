@@ -16,8 +16,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -111,6 +114,102 @@ class BranchServiceImplTest {
                     .verify();
 
             verify(branchRepository, times(0)).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("findBranches")
+    class FindBranches {
+
+        private Branch firstBranch;
+        private Branch secondBranch;
+        private Branch thirdBranch;
+        private BranchResponse firstResponse;
+        private BranchResponse secondResponse;
+        private BranchResponse thirdResponse;
+
+        @BeforeEach
+        void setUpBranches() {
+            firstBranch = Branch.builder().id(1L).franchiseId(FRANCHISE_ID).name("Branch A").build();
+            secondBranch = Branch.builder().id(2L).franchiseId(FRANCHISE_ID).name("Branch B").build();
+            thirdBranch = Branch.builder().id(3L).franchiseId(FRANCHISE_ID + 1).name("Branch C").build();
+            firstResponse = new BranchResponse(1L, FRANCHISE_ID, "Branch A");
+            secondResponse = new BranchResponse(2L, FRANCHISE_ID, "Branch B");
+            thirdResponse = new BranchResponse(3L, FRANCHISE_ID + 1, "Branch C");
+        }
+
+        @Test
+        @DisplayName("returns only the branches of the given franchise when a franchiseId is provided")
+        void shouldReturnFilteredBranchesWhenFranchiseIdIsProvided() {
+            when(branchRepository.findByFranchiseId(FRANCHISE_ID))
+                    .thenReturn(Flux.just(firstBranch, secondBranch));
+            when(branchMapper.toResponse(firstBranch)).thenReturn(firstResponse);
+            when(branchMapper.toResponse(secondBranch)).thenReturn(secondResponse);
+
+            StepVerifier.create(branchService.getBranches(FRANCHISE_ID))
+                    .expectNext(List.of(firstResponse, secondResponse))
+                    .verifyComplete();
+
+            verify(branchRepository, times(1)).findByFranchiseId(FRANCHISE_ID);
+            verify(branchRepository, times(0)).findAll();
+        }
+
+        @Test
+        @DisplayName("returns all branches when no franchiseId is provided")
+        void shouldReturnAllBranchesWhenFranchiseIdIsNotProvided() {
+            when(branchRepository.findAll())
+                    .thenReturn(Flux.just(firstBranch, secondBranch, thirdBranch));
+            when(branchMapper.toResponse(firstBranch)).thenReturn(firstResponse);
+            when(branchMapper.toResponse(secondBranch)).thenReturn(secondResponse);
+            when(branchMapper.toResponse(thirdBranch)).thenReturn(thirdResponse);
+
+            StepVerifier.create(branchService.getBranches(null))
+                    .expectNext(List.of(firstResponse, secondResponse, thirdResponse))
+                    .verifyComplete();
+
+            verify(branchRepository, times(1)).findAll();
+            verify(branchRepository, times(0)).findByFranchiseId(any());
+        }
+
+        @Test
+        @DisplayName("returns a single emission of an empty list when there are no branches, filtered and unfiltered")
+        void shouldReturnEmptyListWhenThereAreNoBranches() {
+            // Filtered and unfiltered variants share the same empty-list contract, so both
+            // are asserted in one test to keep the fixture stubbing symmetric and avoid
+            // duplicating the same StepVerifier shape twice.
+            when(branchRepository.findByFranchiseId(FRANCHISE_ID)).thenReturn(Flux.empty());
+            when(branchRepository.findAll()).thenReturn(Flux.empty());
+
+            StepVerifier.create(branchService.getBranches(FRANCHISE_ID))
+                    .expectNext(List.of())
+                    .verifyComplete();
+
+            StepVerifier.create(branchService.getBranches(null))
+                    .expectNext(List.of())
+                    .verifyComplete();
+
+            verify(branchRepository, times(1)).findByFranchiseId(FRANCHISE_ID);
+            verify(branchRepository, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("propagates the error when the repository fails, filtered and unfiltered")
+        void shouldPropagateErrorWhenRepositoryFails() {
+            when(branchRepository.findByFranchiseId(FRANCHISE_ID))
+                    .thenReturn(Flux.error(new IllegalStateException("db down")));
+            when(branchRepository.findAll())
+                    .thenReturn(Flux.error(new IllegalStateException("db down")));
+
+            StepVerifier.create(branchService.getBranches(FRANCHISE_ID))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            StepVerifier.create(branchService.getBranches(null))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            verify(branchRepository, times(1)).findByFranchiseId(FRANCHISE_ID);
+            verify(branchRepository, times(1)).findAll();
         }
     }
 }

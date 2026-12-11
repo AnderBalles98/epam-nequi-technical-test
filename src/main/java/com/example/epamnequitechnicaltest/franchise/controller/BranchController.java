@@ -7,11 +7,15 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
 
 /**
  * HTTP adapter for branch creation. Only translates requests to the use-case
@@ -42,5 +46,21 @@ public class BranchController {
                 .map(response -> ResponseEntity
                         .status(HttpStatus.CREATED)
                         .body(response));
+    }
+
+    /**
+     * Lists branches. The {@code franchiseId} query parameter is optional:
+     * when present, only branches of that franchise are returned; when absent,
+     * all branches are returned. Results are not paginated, and an empty
+     * result set is emitted as an empty JSON array with 200 OK.
+     *
+     * @param franchiseId optional filter by owning franchise; {@code null}
+     *                    means no filtering
+     * @return a {@code Mono} emitting the list of branch representations
+     */
+    @GetMapping
+    public Mono<List<BranchResponse>> findBranches(
+            @RequestParam(required = false) Long franchiseId) {
+        return branchService.getBranches(franchiseId);
     }
 }

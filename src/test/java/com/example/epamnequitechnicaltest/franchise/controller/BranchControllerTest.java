@@ -17,6 +17,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -30,6 +32,11 @@ class BranchControllerTest {
 
     private static final Long FRANCHISE_ID = 1L;
     private static final String BRANCHES_PATH = "/api/v1/branches";
+
+    private static final BranchResponse BRANCH_NORTE =
+            new BranchResponse(10L, FRANCHISE_ID, "Sucursal Norte");
+    private static final BranchResponse BRANCH_SUR =
+            new BranchResponse(11L, FRANCHISE_ID, "Sucursal Sur");
 
     @Autowired
     private WebTestClient webTestClient;
@@ -120,6 +127,65 @@ class BranchControllerTest {
                     .jsonPath("$.detail").isNotEmpty();
 
             verify(branchService, times(0)).addBranch(any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("findBranches")
+    class FindBranches {
+
+        @Test
+        @DisplayName("shouldReturnAllBranchesWhenFranchiseIdIsNotProvided")
+        void shouldReturnAllBranchesWhenFranchiseIdIsNotProvided() {
+            when(branchService.getBranches(null))
+                    .thenReturn(Mono.just(List.of(BRANCH_NORTE, BRANCH_SUR)));
+
+            webTestClient.get()
+                    .uri(BRANCHES_PATH)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.length()").isEqualTo(2)
+                    .jsonPath("$[0].id").isEqualTo(10)
+                    .jsonPath("$[0].franchiseId").isEqualTo(FRANCHISE_ID)
+                    .jsonPath("$[0].name").isEqualTo("Sucursal Norte");
+
+            verify(branchService, times(1)).getBranches(null);
+        }
+
+        @Test
+        @DisplayName("shouldReturnFilteredBranchesWhenFranchiseIdIsProvided")
+        void shouldReturnFilteredBranchesWhenFranchiseIdIsProvided() {
+            when(branchService.getBranches(FRANCHISE_ID))
+                    .thenReturn(Mono.just(List.of(BRANCH_NORTE)));
+
+            webTestClient.get()
+                    .uri(BRANCHES_PATH + "?franchiseId=1")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.length()").isEqualTo(1)
+                    .jsonPath("$[0].id").isEqualTo(10)
+                    .jsonPath("$[0].name").isEqualTo("Sucursal Norte");
+
+            verify(branchService, times(1)).getBranches(FRANCHISE_ID);
+            verify(branchService, times(0)).getBranches(null);
+        }
+
+        @Test
+        @DisplayName("shouldReturnEmptyArrayWhenThereAreNoBranches")
+        void shouldReturnEmptyArrayWhenThereAreNoBranches() {
+            when(branchService.getBranches(null))
+                    .thenReturn(Mono.just(List.of()));
+
+            webTestClient.get()
+                    .uri(BRANCHES_PATH)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .json("[]");
+
+            verify(branchService, times(1)).getBranches(null);
         }
     }
 }

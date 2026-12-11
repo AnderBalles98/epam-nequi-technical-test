@@ -11,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 /**
  * Reactive implementation of {@link BranchService}.
  * <p>
@@ -41,5 +43,15 @@ public class BranchServiceImpl implements BranchService {
                     return branchRepository.save(branchMapper.toEntity(franchiseId, request))
                             .map(branchMapper::toResponse);
                 });
+    }
+
+    @Override
+    public Mono<List<BranchResponse>> getBranches(Long franchiseId) {
+        return Mono.defer(() -> {
+            var branches = franchiseId == null
+                    ? branchRepository.findAll()
+                    : branchRepository.findByFranchiseId(franchiseId);
+            return branches.map(branchMapper::toResponse).collectList();
+        });
     }
 }
