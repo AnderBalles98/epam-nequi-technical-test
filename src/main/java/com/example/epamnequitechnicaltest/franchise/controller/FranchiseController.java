@@ -1,0 +1,43 @@
+package com.example.epamnequitechnicaltest.franchise.controller;
+
+import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRequest;
+import com.example.epamnequitechnicaltest.franchise.dto.FranchiseResponse;
+import com.example.epamnequitechnicaltest.franchise.service.FranchiseService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
+
+import java.net.URI;
+
+/**
+ * HTTP adapter for the franchise bounded context. Only translates requests to
+ * the use-case contract; all business logic lives in {@link FranchiseService}.
+ */
+@RestController
+@RequestMapping("/api/v1/franchises")
+@RequiredArgsConstructor
+public class FranchiseController {
+
+    private final FranchiseService franchiseService;
+
+    /**
+     * Creates a franchise and responds with 201 and a Location header pointing
+     * to the newly created resource, built from the persisted id.
+     *
+     * @param request the validated creation payload
+     * @return a {@code Mono} emitting 201 Created with the franchise representation
+     */
+    @PostMapping
+    public Mono<ResponseEntity<FranchiseResponse>> createFranchise(
+            @Valid @RequestBody FranchiseRequest request) {
+        return franchiseService.createFranchise(request)
+                .map(response -> ResponseEntity
+                        .created(URI.create("/api/v1/franchises/" + response.id()))
+                        .body(response));
+    }
+}
