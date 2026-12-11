@@ -2,6 +2,7 @@ package com.example.epamnequitechnicaltest.franchise.service;
 
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
+import com.example.epamnequitechnicaltest.franchise.dto.StockUpdateRequest;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -49,4 +50,20 @@ public interface ProductService {
      * @return a {@code Mono} completing empty on successful deletion
      */
     Mono<Void> deleteProduct(Long productId);
+
+    /**
+     * Updates the stock of the product with the given identifier to the requested
+     * value. Emits the updated product (mapped response, HTTP 200 upstream) on
+     * success; fails with
+     * {@link com.example.epamnequitechnicaltest.shared.exception.ResourceNotFoundException}
+     * (HTTP 404 upstream) when no product with that identifier exists; a negative
+     * stock is rejected with {@link IllegalArgumentException} before any repository
+     * access. Only the stock column changes; the rest of the row (branch, name,
+     * version-guarded by optimistic locking) is preserved.
+     *
+     * @param productId identifier of the product whose stock is updated
+     * @param request   the stock update payload, validated upstream
+     * @return a {@code Mono} emitting the response of the updated product
+     */
+    Mono<ProductResponse> updateStock(Long productId, StockUpdateRequest request);
 }

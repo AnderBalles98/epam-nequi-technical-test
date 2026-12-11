@@ -7,8 +7,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import com.example.epamnequitechnicaltest.franchise.dto.StockUpdateRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -70,6 +72,25 @@ public class ProductController {
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) Long franchiseId) {
         return productService.getProducts(branchId, franchiseId);
+    }
+
+    /**
+     * Replaces the stock of the existing product identified by
+     * {@code productId}. PUT is used because stock is the only, mandatory
+     * field of this sub-resource, so the payload always fully replaces it.
+     * Responds with 200 OK and the updated product representation; a 400
+     * {@code application/problem+json} document is emitted for negative
+     * stock, and a 404 when the product does not exist.
+     *
+     * @param productId identifier of the product whose stock is updated
+     * @param request   the validated payload carrying the new stock value
+     * @return a {@code Mono} emitting 200 OK with the updated product representation
+     */
+    @PutMapping("/{productId}/stock")
+    public Mono<ProductResponse> updateStock(
+            @PathVariable Long productId,
+            @Valid @RequestBody StockUpdateRequest request) {
+        return productService.updateStock(productId, request);
     }
 
     /**

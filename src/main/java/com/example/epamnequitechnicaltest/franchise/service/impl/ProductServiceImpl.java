@@ -3,6 +3,7 @@ package com.example.epamnequitechnicaltest.franchise.service.impl;
 import com.example.epamnequitechnicaltest.franchise.domain.Product;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
+import com.example.epamnequitechnicaltest.franchise.dto.StockUpdateRequest;
 import com.example.epamnequitechnicaltest.franchise.mapper.ProductMapper;
 import com.example.epamnequitechnicaltest.franchise.repository.BranchRepository;
 import com.example.epamnequitechnicaltest.franchise.repository.ProductRepository;
@@ -67,6 +68,33 @@ public class ProductServiceImpl implements ProductService {
                 .flatMap(exists -> exists
                         ? productRepository.deleteById(productId)
                         : Mono.error(new ResourceNotFoundException("Product", productId)));
+    }
+
+    /**
+     * Updates the stock through a strictly sequential chain, NOT a {@code Mono.zip}
+     * composition: the {@code save} depends on the loaded entity (the new stock must
+     * be written onto the row that carries the original {@code id}/{@code version}),
+     * so the two calls cannot run concurrently. {@code Mono.zip} subscribes to its
+     * sources in parallel and has no notion of "the value the other source produced";
+     * only the sequential {@code switchIfEmpty}/{@code flatMap} preserves "load first,
+     * then update" while still never blocking.
+     */
+    @Override
+    public Mono<ProductResponse> updateStock(Long productId, StockUpdateRequest request) {
+        // Defence in depth: the controller's bean validation (@PositiveOrZero on
+        // StockUpdateRequest) already rejects negative stock with HTTP 400, but the
+        // service must stay correct when called from any other entry point and must
+        // never write a stock that violates the schema CHECK (stock >= 0).
+        if (request.stock() < 0) {
+            return Mono.error(new IllegalArgumentException("Stock must be zero or positive"));
+        }
+        return productRepository.findById(productId)
+                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Product", productId)))
+                .flatMap(product -> {
+                    product.setStock(request.stock());
+                    return productRepository.save(product);
+                })
+                .map(productMapper::toResponse);
     }
 
     /**

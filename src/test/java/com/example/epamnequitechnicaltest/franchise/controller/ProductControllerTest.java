@@ -2,6 +2,7 @@ package com.example.epamnequitechnicaltest.franchise.controller;
 
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
+import com.example.epamnequitechnicaltest.franchise.dto.StockUpdateRequest;
 import com.example.epamnequitechnicaltest.franchise.service.ProductService;
 import com.example.epamnequitechnicaltest.shared.exception.GlobalExceptionHandler;
 import com.example.epamnequitechnicaltest.shared.exception.ResourceNotFoundException;
@@ -21,6 +22,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -234,6 +236,72 @@ class ProductControllerTest {
                     .jsonPath("$.length()").isEqualTo(0);
 
             verify(productService, times(1)).getProducts(null, null);
+        }
+    }
+
+    @Nested
+    @DisplayName("updateStock")
+    class UpdateStock {
+
+        @Test
+        @DisplayName("shouldReturnUpdatedProductWhenStockIsValid")
+        void shouldReturnUpdatedProductWhenStockIsValid() {
+            when(productService.updateStock(eq(100L), any()))
+                    .thenReturn(Mono.just(new ProductResponse(100L, 1L, "Cuenta de ahorros", 99L)));
+
+            ArgumentCaptor<StockUpdateRequest> captor = ArgumentCaptor.forClass(StockUpdateRequest.class);
+
+            webTestClient.put()
+                    .uri(PRODUCTS_PATH + "/100/stock")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"stock\":99}")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.id").isEqualTo(100)
+                    .jsonPath("$.stock").isEqualTo(99);
+
+            verify(productService, times(1)).updateStock(eq(100L), captor.capture());
+            assertThat(captor.getValue().stock()).isEqualTo(99L);
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus400WhenStockIsNegative")
+        void shouldReturnProblemDetailWithStatus400WhenStockIsNegative() {
+            webTestClient.put()
+                    .uri(PRODUCTS_PATH + "/100/stock")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"stock\":-5}")
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(400)
+                    .jsonPath("$.errors[0].field").isEqualTo("stock");
+
+            verify(productService, times(0)).updateStock(any(), any());
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus404WhenProductDoesNotExist")
+        void shouldReturnProblemDetailWithStatus404WhenProductDoesNotExist() {
+            when(productService.updateStock(eq(100L), any()))
+                    .thenReturn(Mono.error(new ResourceNotFoundException("Product", 100L)));
+
+            webTestClient.put()
+                    .uri(PRODUCTS_PATH + "/100/stock")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"stock\":99}")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(404)
+                    .jsonPath("$.detail").value(detail ->
+                            org.junit.jupiter.api.Assertions.assertTrue(
+                                    String.valueOf(detail).contains("Product")));
+
+            verify(productService, times(1)).updateStock(eq(100L), any());
         }
     }
 

@@ -3,6 +3,7 @@ package com.example.epamnequitechnicaltest.franchise.service.impl;
 import com.example.epamnequitechnicaltest.franchise.domain.Product;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
+import com.example.epamnequitechnicaltest.franchise.dto.StockUpdateRequest;
 import com.example.epamnequitechnicaltest.franchise.mapper.ProductMapper;
 import com.example.epamnequitechnicaltest.franchise.repository.BranchRepository;
 import com.example.epamnequitechnicaltest.franchise.repository.ProductRepository;
@@ -166,6 +167,92 @@ class ProductServiceImplTest {
                     .verify();
 
             verify(productRepository, times(0)).deleteById(any(Long.class));
+        }
+    }
+
+    @Nested
+    @DisplayName("updateStock")
+    class UpdateStock {
+
+        private static final Long UPDATED_STOCK = 99L;
+
+        @Test
+        @DisplayName("updates the stock of an existing product and returns the mapped response")
+        void shouldUpdateStockAndReturnProductWhenProductExists() {
+            Product existingProduct = Product.builder()
+                    .id(PRODUCT_ID)
+                    .branchId(BRANCH_ID)
+                    .name(PRODUCT_NAME)
+                    .stock(STOCK)
+                    .version(0L)
+                    .build();
+            Product updatedProduct = Product.builder()
+                    .id(PRODUCT_ID)
+                    .branchId(BRANCH_ID)
+                    .name(PRODUCT_NAME)
+                    .stock(UPDATED_STOCK)
+                    .version(0L)
+                    .build();
+            ProductResponse expectedResponse =
+                    new ProductResponse(PRODUCT_ID, BRANCH_ID, PRODUCT_NAME, UPDATED_STOCK);
+
+            when(productRepository.findById(PRODUCT_ID)).thenReturn(Mono.just(existingProduct));
+            when(productRepository.save(any(Product.class))).thenReturn(Mono.just(updatedProduct));
+            when(productMapper.toResponse(updatedProduct)).thenReturn(expectedResponse);
+
+            StepVerifier.create(productService.updateStock(PRODUCT_ID, new StockUpdateRequest(UPDATED_STOCK)))
+                    .expectNext(expectedResponse)
+                    .verifyComplete();
+
+            ArgumentCaptor<Product> savedProductCaptor = ArgumentCaptor.forClass(Product.class);
+            verify(productRepository, times(1)).findById(PRODUCT_ID);
+            verify(productRepository, times(1)).save(savedProductCaptor.capture());
+            // The captured entity must carry the NEW stock while keeping the original
+            // identity/branch/name/version: this is an UPDATE of the existing row,
+            // not a new insert (id and version preserved for optimistic locking).
+            assertThat(savedProductCaptor.getValue().getStock()).isEqualTo(UPDATED_STOCK);
+            assertThat(savedProductCaptor.getValue().getId()).isEqualTo(PRODUCT_ID);
+            assertThat(savedProductCaptor.getValue().getBranchId()).isEqualTo(BRANCH_ID);
+            assertThat(savedProductCaptor.getValue().getName()).isEqualTo(PRODUCT_NAME);
+            assertThat(savedProductCaptor.getValue().getVersion()).isEqualTo(0L);
+        }
+
+        @Test
+        @DisplayName("fails with IllegalArgumentException when the requested stock is negative")
+        void shouldFailWithIllegalArgumentExceptionWhenStockIsNegative() {
+            StepVerifier.create(productService.updateStock(PRODUCT_ID, new StockUpdateRequest(-1L)))
+                    .expectError(IllegalArgumentException.class)
+                    .verify();
+
+            verify(productRepository, times(0)).findById(any(Long.class));
+            verify(productRepository, times(0)).save(any());
+        }
+
+        @Test
+        @DisplayName("fails with ResourceNotFoundException when the product does not exist")
+        void shouldFailWithResourceNotFoundExceptionWhenProductDoesNotExist() {
+            when(productRepository.findById(PRODUCT_ID)).thenReturn(Mono.empty());
+
+            StepVerifier.create(productService.updateStock(PRODUCT_ID, new StockUpdateRequest(UPDATED_STOCK)))
+                    .expectErrorSatisfies(error -> assertThat(error)
+                            .isInstanceOf(ResourceNotFoundException.class)
+                            .hasMessageContaining(String.valueOf(PRODUCT_ID)))
+                    .verify();
+
+            verify(productRepository, times(0)).save(any());
+        }
+
+        @Test
+        @DisplayName("propagates the error when the product lookup fails")
+        void shouldPropagateErrorWhenFindByIdFails() {
+            when(productRepository.findById(PRODUCT_ID))
+                    .thenReturn(Mono.error(new IllegalStateException("db down")));
+
+            StepVerifier.create(productService.updateStock(PRODUCT_ID, new StockUpdateRequest(UPDATED_STOCK)))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            verify(productRepository, times(0)).save(any());
         }
     }
 
