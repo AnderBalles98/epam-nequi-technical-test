@@ -14,6 +14,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
@@ -58,6 +60,48 @@ class FranchiseControllerTest {
 
             verify(franchiseService, times(1)).createFranchise(captor.capture());
             assertThat(captor.getValue().name()).isEqualTo(FRANCHISE_NAME);
+        }
+    }
+
+    @Nested
+    @DisplayName("findAllFranchises")
+    class FindAllFranchises {
+
+        private static final FranchiseResponse FIRST = new FranchiseResponse(1L, "Nequi Centro");
+        private static final FranchiseResponse SECOND = new FranchiseResponse(2L, "Nequi Norte");
+
+        @Test
+        @DisplayName("shouldReturnAllFranchisesWhenServiceReturnsData")
+        void shouldReturnAllFranchisesWhenServiceReturnsData() {
+            when(franchiseService.getAllFranchises()).thenReturn(Mono.just(List.of(FIRST, SECOND)));
+
+            webTestClient.get()
+                    .uri(FRANCHISES_PATH)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.length()").isEqualTo(2)
+                    .jsonPath("$[0].id").isEqualTo(FIRST.id())
+                    .jsonPath("$[0].name").isEqualTo(FIRST.name())
+                    .jsonPath("$[1].id").isEqualTo(SECOND.id())
+                    .jsonPath("$[1].name").isEqualTo(SECOND.name());
+
+            verify(franchiseService, times(1)).getAllFranchises();
+        }
+
+        @Test
+        @DisplayName("shouldReturnEmptyArrayWhenServiceReturnsNoData")
+        void shouldReturnEmptyArrayWhenServiceReturnsNoData() {
+            when(franchiseService.getAllFranchises()).thenReturn(Mono.just(List.of()));
+
+            webTestClient.get()
+                    .uri(FRANCHISES_PATH)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .json("[]");
+
+            verify(franchiseService, times(1)).getAllFranchises();
         }
     }
 }

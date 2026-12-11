@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 /**
  * Reactive implementation of {@link FranchiseService}.
  * <p>
@@ -29,5 +31,12 @@ public class FranchiseServiceImpl implements FranchiseService {
     public Mono<FranchiseResponse> createFranchise(FranchiseRequest request) {
         return franchiseRepository.save(franchiseMapper.toEntity(request))
                 .map(franchiseMapper::toResponse);
+    }
+
+    @Override
+    public Mono<List<FranchiseResponse>> getAllFranchises() {
+        return franchiseRepository.findAll()
+                .map(franchiseMapper::toResponse)
+                .collectList();
     }
 }

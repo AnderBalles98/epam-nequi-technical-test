@@ -6,6 +6,7 @@ import com.example.epamnequitechnicaltest.franchise.service.FranchiseService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 import java.net.URI;
+import java.util.List;
 
 /**
  * HTTP adapter for the franchise bounded context. Only translates requests to
@@ -39,5 +41,15 @@ public class FranchiseController {
                 .map(response -> ResponseEntity
                         .created(URI.create("/api/v1/franchises/" + response.id()))
                         .body(response));
+    }
+
+    /**
+     * Lists all registered franchises in a 200 response body.
+     *
+     * @return a {@code Mono} emitting the list of every franchise representation
+     */
+    @GetMapping
+    public Mono<List<FranchiseResponse>> findAllFranchises() {
+        return franchiseService.getAllFranchises();
     }
 }

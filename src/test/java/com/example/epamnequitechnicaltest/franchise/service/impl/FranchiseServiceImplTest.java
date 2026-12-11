@@ -14,8 +14,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.times;
@@ -72,6 +75,62 @@ class FranchiseServiceImplTest {
             assertThat(savedEntityCaptor.getValue().getName()).isEqualTo(FRANCHISE_NAME);
             verify(franchiseMapper, times(1)).toEntity(request);
             verify(franchiseMapper, times(1)).toResponse(savedEntity);
+        }
+    }
+
+    @Nested
+    @DisplayName("findAllFranchises")
+    class FindAllFranchises {
+
+        private Franchise firstFranchise;
+        private Franchise secondFranchise;
+        private FranchiseResponse firstResponse;
+        private FranchiseResponse secondResponse;
+
+        @BeforeEach
+        void setUpFranchises() {
+            firstFranchise = Franchise.builder().id(FRANCHISE_ID).name(FRANCHISE_NAME).build();
+            secondFranchise = Franchise.builder().id(FRANCHISE_ID + 1).name("Frantise B").build();
+            firstResponse = new FranchiseResponse(FRANCHISE_ID, FRANCHISE_NAME);
+            secondResponse = new FranchiseResponse(FRANCHISE_ID + 1, "Frantise B");
+        }
+
+        @Test
+        @DisplayName("returns the mapped franchise responses in repository order")
+        void shouldReturnMappedFranchisesWhenRepositoryHasData() {
+            when(franchiseRepository.findAll()).thenReturn(Flux.just(firstFranchise, secondFranchise));
+            when(franchiseMapper.toResponse(firstFranchise)).thenReturn(firstResponse);
+            when(franchiseMapper.toResponse(secondFranchise)).thenReturn(secondResponse);
+
+            StepVerifier.create(franchiseService.getAllFranchises())
+                    .expectNext(List.of(firstResponse, secondResponse))
+                    .verifyComplete();
+
+            verify(franchiseRepository, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("returns a single emission of an empty list when there are no franchises")
+        void shouldReturnEmptyListWhenRepositoryHasNoData() {
+            when(franchiseRepository.findAll()).thenReturn(Flux.empty());
+
+            StepVerifier.create(franchiseService.getAllFranchises())
+                    .expectNext(List.of())
+                    .verifyComplete();
+
+            verify(franchiseRepository, times(1)).findAll();
+        }
+
+        @Test
+        @DisplayName("propagates the error when the repository findAll fails")
+        void shouldPropagateErrorWhenRepositoryFindAllFails() {
+            when(franchiseRepository.findAll()).thenReturn(Flux.error(new IllegalStateException("db down")));
+
+            StepVerifier.create(franchiseService.getAllFranchises())
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            verify(franchiseRepository, times(1)).findAll();
         }
 
         @Test
