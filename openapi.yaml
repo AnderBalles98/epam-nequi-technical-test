@@ -1,0 +1,824 @@
+openapi: 3.0.3
+info:
+  title: Franquicias API — Prueba Técnica EPAM/Nequi
+  version: 1.0.0
+  description: |
+    REST API for managing franchises, branches and products.
+    Created endpoints return 201 with the representation in the body only
+    (no `location` response header is emitted). Listing endpoints are NOT paginated and
+    return a JSON array; empty results are returned as `[]` with 200 OK.
+    Errors are emitted as RFC 7807 `application/problem+json` documents
+    (400 validation errors with an `errors` array, 404 missing resources,
+    500 unexpected errors).
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Franquicias
+    description: Operations on franchises, including the report of the highest-stock product of each of its branches.
+  - name: Sucursales
+    description: Operations on the branches of a franchise.
+  - name: Productos
+    description: Operations on the products of a branch, including stock updates.
+paths:
+  /api/v1/franchises:
+    post:
+      summary: Create a franchise
+      description: |
+        Creates a franchise. Responds with 201 Created and the franchise
+        representation in the body. No `location` response header is emitted; the id is
+        in the response body.
+      operationId: createFranchise
+      tags:
+        - Franquicias
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FranchiseRequest'
+      responses:
+        '201':
+          description: Franchise created; representation returned in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FranchiseResponse'
+        '400':
+          description: Validation failure (e.g. blank name).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    get:
+      summary: List all franchises
+      description: |
+        Returns every registered franchise. Not paginated; an empty result
+        set is returned as an empty JSON array `[]` with 200 OK.
+      operationId: findAllFranchises
+      tags:
+        - Franquicias
+      responses:
+        '200':
+          description: List of franchises (possibly empty).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FranchiseResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/franchises/{franchiseId}:
+    put:
+      summary: Rename a franchise
+      description: |
+        Replaces the franchise name (PUT semantics; the payload carries a
+        single mandatory field). Responds with 200 OK and the updated
+        representation, 400 `application/problem+json` when the name is
+        blank, and 404 when the franchise does not exist.
+      operationId: renameFranchise
+      tags:
+        - Franquicias
+      parameters:
+        - name: franchiseId
+          in: path
+          required: true
+          description: Identifier of the franchise to rename.
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FranchiseRenameRequest'
+      responses:
+        '200':
+          description: Franchise renamed; updated representation in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FranchiseResponse'
+        '400':
+          description: Validation failure (blank name).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Franchise not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/franchises/{franchiseId}/top-stock-products:
+    get:
+      summary: Top-stock product of every branch of a franchise
+      description: |
+        Returns the highest-stock product of every branch of the given
+        franchise (one row per branch that has products). Each row carries
+        the branch id and branch name explicitly. A 404
+        `application/problem+json` document is returned when the franchise
+        does not exist; when there is nothing to report, an empty JSON array
+        `[]` is returned with 200 OK. Not paginated.
+      operationId: findTopStockProducts
+      tags:
+        - Franquicias
+      parameters:
+        - name: franchiseId
+          in: path
+          required: true
+          description: Identifier of the franchise whose branches' top-stock products are reported.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: List of top-stock product rows (possibly empty).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TopStockProductResponse'
+        '404':
+          description: Franchise not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/branches:
+    post:
+      summary: Create a branch
+      description: |
+        Adds a branch to the owning franchise referenced by `franchiseId` in
+        the request body (the resource is not nested under the franchise
+        path). Responds with 201 Created and the branch representation in
+        the body. No `location` response header is emitted; the id is in the response
+        body. A 404 `application/problem+json` document is returned when the
+        owning franchise does not exist.
+      operationId: addBranch
+      tags:
+        - Sucursales
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchRequest'
+      responses:
+        '201':
+          description: Branch created; representation returned in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchResponse'
+        '400':
+          description: Validation failure (null franchiseId or blank name).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Owning franchise not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    get:
+      summary: List branches
+      description: |
+        Lists branches. The `franchiseId` query parameter is optional: when
+        present, only branches of that franchise are returned; when absent,
+        all branches are returned. Not paginated; an empty result set is
+        returned as an empty JSON array `[]` with 200 OK.
+      operationId: findBranches
+      tags:
+        - Sucursales
+      parameters:
+        - name: franchiseId
+          in: query
+          required: false
+          description: Optional filter by owning franchise; when absent, no filtering is applied.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: List of branches (possibly empty).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BranchResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/branches/{branchId}:
+    put:
+      summary: Rename a branch
+      description: |
+        Replaces the branch name (PUT semantics; the payload carries a
+        single mandatory field). Responds with 200 OK and the updated branch
+        representation (no `location` response header), 400 when the name is blank, and
+        404 when the branch does not exist.
+      operationId: renameBranch
+      tags:
+        - Sucursales
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          description: Identifier of the branch to rename.
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchRenameRequest'
+      responses:
+        '200':
+          description: Branch renamed; updated representation in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchResponse'
+        '400':
+          description: Validation failure (blank name).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Branch not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/products:
+    post:
+      summary: Create a product
+      description: |
+        Adds a product under the branch referenced by `branchId` in the
+        request body; the franchise is determined through the branch FK.
+        Responds with 201 Created and the product representation in the
+        body. No `location` response header is emitted; the id is in the response body.
+        A 404 `application/problem+json` document is returned when the
+        owning branch does not exist.
+      operationId: addProduct
+      tags:
+        - Productos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+      responses:
+        '201':
+          description: Product created; representation returned in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '400':
+          description: Validation failure (null branchId, blank name, or null/negative stock).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Owning branch not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    get:
+      summary: List products
+      description: |
+        Lists products. Both query parameters are optional: when `branchId`
+        is present, only products of that branch are returned; when
+        `franchiseId` is present, only products of that franchise are
+        returned; when BOTH are present, the filter is the INTERSECTION of
+        both (products of that franchise AND that branch); when both are
+        absent, all products are returned. Not paginated; an empty result
+        set is returned as an empty JSON array `[]` with 200 OK.
+      operationId: findProducts
+      tags:
+        - Productos
+      parameters:
+        - name: branchId
+          in: query
+          required: false
+          description: Optional filter by owning branch; when absent, no filtering by branch is applied.
+          schema:
+            type: integer
+            format: int64
+        - name: franchiseId
+          in: query
+          required: false
+          description: Optional filter by owning franchise; when absent, no filtering by franchise is applied. When combined with `branchId`, products are filtered by the intersection of both.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: List of products (possibly empty).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/products/{productId}/stock:
+    put:
+      summary: Update product stock
+      description: |
+        Replaces the stock of the existing product identified by
+        `productId` (PUT: stock is the only mandatory field of this
+        sub-resource, so the payload always fully replaces it). Responds
+        with 200 OK and the updated product representation; a 400
+        `application/problem+json` document is returned for null or negative
+        stock, and a 404 when the product does not exist.
+      operationId: updateStock
+      tags:
+        - Productos
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          description: Identifier of the product whose stock is updated.
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockUpdateRequest'
+      responses:
+        '200':
+          description: Stock updated; updated product representation in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '400':
+          description: Validation failure (null or negative stock).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Product not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/products/{productId}:
+    put:
+      summary: Rename a product
+      description: |
+        Replaces the name of the existing product identified by `productId`
+        (PUT: the name is the only mandatory field of this operation). The
+        stock is NOT touched here (use `PUT /api/v1/products/{productId}/stock`
+        for that). Responds with 200 OK and the updated product
+        representation; a 400 `application/problem+json` document is
+        returned for a blank name, and a 404 when the product does not exist.
+      operationId: renameProduct
+      tags:
+        - Productos
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          description: Identifier of the product to rename.
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRenameRequest'
+      responses:
+        '200':
+          description: Product renamed; updated representation in the body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+        '400':
+          description: Validation failure (blank name).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Product not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+    delete:
+      summary: Delete a product
+      description: |
+        Deletes the existing product identified by `productId`. Responds
+        with 204 No Content and an empty body on success; when no product
+        with that id exists, a 404 `application/problem+json` document is
+        returned through the global exception handler.
+      operationId: deleteProduct
+      tags:
+        - Productos
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          description: Identifier of the product to delete.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Product deleted; empty body.
+        '404':
+          description: Product not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+components:
+  schemas:
+    FranchiseRequest:
+      type: object
+      description: Incoming payload for creating a franchise. Uniqueness per franchise name is enforced at the database level.
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: Franchise name. Must not be blank (@NotBlank).
+          example: Éxito
+      example:
+        name: Éxito
+    FranchiseResponse:
+      type: object
+      description: Outgoing franchise representation. Only persisted identity fields; no timestamps.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Franchise identifier assigned by the database.
+          example: 1
+        name:
+          type: string
+          description: Franchise name.
+          example: Éxito
+      example:
+        id: 1
+        name: Éxito
+    FranchiseRenameRequest:
+      type: object
+      description: Incoming payload for renaming a franchise (PUT semantics; single mandatory field).
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: New franchise name. Must not be blank (@NotBlank).
+          example: Alkosto
+      example:
+        name: Alkosto
+    BranchRequest:
+      type: object
+      description: |
+        Incoming payload for creating a branch under a franchise. The branch
+        resource is mounted at /api/v1/branches, so the parent franchise
+        travels in the body rather than in a path variable. Name uniqueness
+        is intentionally not enforced.
+      required:
+        - franchiseId
+        - name
+      properties:
+        franchiseId:
+          type: integer
+          format: int64
+          description: Identifier of the owning franchise. Must not be null (@NotNull).
+          example: 1
+        name:
+          type: string
+          description: Branch name. Must not be blank (@NotBlank).
+          example: Sedecal Chapinero
+      example:
+        franchiseId: 1
+        name: Sedecal Chapinero
+    BranchResponse:
+      type: object
+      description: Outgoing branch representation. Only persisted identity fields; no timestamps.
+      required:
+        - id
+        - franchiseId
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Branch identifier assigned by the database.
+          example: 10
+        franchiseId:
+          type: integer
+          format: int64
+          description: Identifier of the owning franchise.
+          example: 1
+        name:
+          type: string
+          description: Branch name.
+          example: Sedecal Chapinero
+      example:
+        id: 10
+        franchiseId: 1
+        name: Sedecal Chapinero
+    BranchRenameRequest:
+      type: object
+      description: Incoming payload for renaming a branch (PUT semantics; single mandatory field).
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: New branch name. Must not be blank (@NotBlank).
+          example: Sedecal Suba
+      example:
+        name: Sedecal Suba
+    ProductRequest:
+      type: object
+      description: |
+        Incoming payload for creating a product under a branch. Only the
+        branch identifier is required: the branch already determines the
+        franchise through its FK. Stock must not be negative, matching the
+        schema CHECK (stock >= 0) constraint.
+      required:
+        - branchId
+        - name
+        - stock
+      properties:
+        branchId:
+          type: integer
+          format: int64
+          description: Identifier of the owning branch. Must not be null (@NotNull).
+          example: 10
+        name:
+          type: string
+          description: Product name. Must not be blank (@NotBlank).
+          example: Televisor 55"
+        stock:
+          type: integer
+          format: int64
+          description: Stock of the product. Must not be null (@NotNull) and must be zero or positive (@PositiveOrZero).
+          example: 25
+      example:
+        branchId: 10
+        name: 'Televisor 55"'
+        stock: 25
+    ProductResponse:
+      type: object
+      description: |
+        API response for a product. Timestamps and the optimistic-locking
+        version are intentionally excluded.
+      required:
+        - id
+        - branchId
+        - name
+        - stock
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Product identifier assigned by the database.
+          example: 100
+        branchId:
+          type: integer
+          format: int64
+          description: Identifier of the owning branch.
+          example: 10
+        name:
+          type: string
+          description: Product name.
+          example: Televisor 55"
+        stock:
+          type: integer
+          format: int64
+          description: Stock of the product (zero or positive).
+          example: 25
+      example:
+        id: 100
+        branchId: 10
+        name: 'Televisor 55"'
+        stock: 25
+    ProductRenameRequest:
+      type: object
+      description: Incoming payload for renaming a product (PUT semantics; single mandatory field).
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: New product name. Must not be blank (@NotBlank).
+          example: Nevera No Frost
+      example:
+        name: Nevera No Frost
+    StockUpdateRequest:
+      type: object
+      description: |
+        Incoming payload for the stock update of a product
+        (PUT /api/v1/products/{productId}/stock). Stock must not be
+        negative, matching the schema CHECK (stock >= 0) constraint.
+      required:
+        - stock
+      properties:
+        stock:
+          type: integer
+          format: int64
+          description: New stock value. Must not be null (@NotNull) and must be zero or positive (@PositiveOrZero).
+          example: 30
+      example:
+        stock: 30
+    TopStockProductResponse:
+      type: object
+      description: |
+        One row of the "top stock products" report: the product with the
+        highest stock of a branch, together with the owning branch id and
+        branch name. Read-only projection materialised directly by the
+        repository query.
+      required:
+        - branchId
+        - branchName
+        - productId
+        - productName
+        - stock
+      properties:
+        branchId:
+          type: integer
+          format: int64
+          description: Id of the branch owning the product.
+          example: 10
+        branchName:
+          type: string
+          description: Name of the branch owning the product.
+          example: Sedecal Chapinero
+        productId:
+          type: integer
+          format: int64
+          description: Id of the top-stock product of the branch.
+          example: 100
+        productName:
+          type: string
+          description: Name of the top-stock product of the branch.
+          example: Televisor 55"
+        stock:
+          type: integer
+          format: int64
+          description: Stock of the top-stock product of the branch.
+          example: 25
+      example:
+        branchId: 10
+        branchName: Sedecal Chapinero
+        productId: 100
+        productName: 'Televisor 55"'
+        stock: 25
+    ProblemDetail:
+      type: object
+      description: |
+        RFC 7807 problem detail (`application/problem+json`) emitted by the
+        global exception handler. Depending on the error, extension
+        properties are added: `errors` (array of FieldValidationError) on
+        400 validation failures; `resource` and `id` on 404 missing
+        resources. The 500 document is generic and never leaks internal
+        details.
+      properties:
+        type:
+          type: string
+          description: URI identifier for the problem type (about:blank when unset).
+          format: uri
+        title:
+          type: string
+          description: Short, human-readable summary ("Bad Request", "Not Found", "Internal Server Error").
+          example: Bad Request
+        status:
+          type: integer
+          description: HTTP status code.
+          example: 400
+        detail:
+          type: string
+          description: Human-readable explanation specific to this occurrence.
+          example: The request body contains invalid fields
+        instance:
+          type: string
+          description: URI reference identifying the specific occurrence.
+        errors:
+          type: array
+          description: Present on 400 validation failures. One entry per offending field.
+          items:
+            $ref: '#/components/schemas/FieldValidationError'
+        resource:
+          type: string
+          description: Present on 404 responses. Name of the missing resource type (e.g. "Franchise", "Branch", "Product").
+        id:
+          type: integer
+          format: int64
+          description: Present on 404 responses. Identifier of the missing resource.
+    FieldValidationError:
+      type: object
+      description: One field-level constraint violation included in the `errors` property of a validation problem detail.
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+          description: Name of the offending request field.
+          example: name
+        message:
+          type: string
+          description: Constraint violation message.
+          example: Franchise name must not be blank
+      example:
+        field: name
+        message: Franchise name must not be blank
