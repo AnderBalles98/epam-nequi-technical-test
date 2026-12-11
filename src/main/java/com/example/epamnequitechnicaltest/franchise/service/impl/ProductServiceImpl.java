@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.service.impl;
 
+import com.example.epamnequitechnicaltest.franchise.domain.Product;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
 import com.example.epamnequitechnicaltest.franchise.mapper.ProductMapper;
@@ -9,7 +10,10 @@ import com.example.epamnequitechnicaltest.franchise.service.ProductService;
 import com.example.epamnequitechnicaltest.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
 
 /**
  * Reactive implementation of {@link ProductService}.
@@ -41,5 +45,30 @@ public class ProductServiceImpl implements ProductService {
                     return productRepository.save(productMapper.toEntity(request))
                             .map(productMapper::toResponse);
                 });
+    }
+
+    @Override
+    public Mono<List<ProductResponse>> getProducts(Long branchId, Long franchiseId) {
+        return Mono.defer(() -> selectAll(branchId, franchiseId)
+                .map(productMapper::toResponse)
+                .collectList());
+    }
+
+    /**
+     * Resolves the single {@link reactor.core.publisher.Flux} of products for the
+     * filter decision order documented on {@link ProductService#getProducts}:
+     * both filters -> AND intersection; branch only; franchise only; neither -> all.
+     */
+    private Flux<Product> selectAll(Long branchId, Long franchiseId) {
+        if (branchId != null && franchiseId != null) {
+            return productRepository.findByBranchIdAndFranchiseId(branchId, franchiseId);
+        }
+        if (branchId != null) {
+            return productRepository.findByBranchId(branchId);
+        }
+        if (franchiseId != null) {
+            return productRepository.findByFranchiseId(franchiseId);
+        }
+        return productRepository.findAll();
     }
 }

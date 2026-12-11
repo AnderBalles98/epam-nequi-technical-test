@@ -7,11 +7,15 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
 
 /**
  * HTTP adapter for product creation. Only translates requests to the use-case
@@ -42,5 +46,27 @@ public class ProductController {
                 .map(response -> ResponseEntity
                         .status(HttpStatus.CREATED)
                         .body(response));
+    }
+
+    /**
+     * Lists products. Both query parameters are optional: when {@code branchId}
+     * is present, only products of that branch are returned; when
+     * {@code franchiseId} is present, only products of that franchise are
+     * returned; when both are present, the filter is the intersection of both
+     * (products of that franchise AND that branch); when both are absent, all
+     * products are returned. Results are not paginated, and an empty result
+     * set is emitted as an empty JSON array with 200 OK.
+     *
+     * @param branchId    optional filter by owning branch; {@code null}
+     *                    means no filtering
+     * @param franchiseId optional filter by owning franchise; {@code null}
+     *                    means no filtering
+     * @return a {@code Mono} emitting the list of product representations
+     */
+    @GetMapping
+    public Mono<List<ProductResponse>> findProducts(
+            @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) Long franchiseId) {
+        return productService.getProducts(branchId, franchiseId);
     }
 }

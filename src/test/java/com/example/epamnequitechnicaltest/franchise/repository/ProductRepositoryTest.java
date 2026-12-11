@@ -32,6 +32,10 @@ import static org.mockito.Mockito.when;
  *   <li>reflection over the {@code findByBranchId} derived query signature, pinning
  *       the {@code Flux<Product>} return type and the {@code Long} parameter that Spring
  *       Data uses to match the FK-based index {@code idx_product_branch_id};</li>
+ *   <li>reflection over the {@code findByFranchiseId} and {@code findByBranchIdAndFranchiseId}
+ *       explicit-{@code @Query} signatures (name, raw return type, parameter count and
+ *       types) — these methods JOIN {@code product} with {@code branch}, which Spring Data
+ *       cannot derive from a method name;</li>
  *   <li>Mockito mocks of the interface whose reactive signals ({@code onNext},
  *       {@code onComplete}, {@code onError}) are asserted with StepVerifier, documenting
  *       the reactive behaviour callers depend on. Note: the mock tests pin the reactive
@@ -42,6 +46,8 @@ import static org.mockito.Mockito.when;
 class ProductRepositoryTest {
 
     private static final Long BRANCH_ID = 10L;
+    private static final Long OTHER_BRANCH_ID = 11L;
+    private static final Long FRANCHISE_ID = 5L;
     private static final Long PRODUCT_ID = 100L;
     private static final String PRODUCT_NAME = "Product A";
     private static final Instant CREATED_AT = Instant.parse("2026-01-15T10:30:00Z");
@@ -167,6 +173,140 @@ class ProductRepositoryTest {
                     .verify();
 
             verify(repository, times(1)).findByBranchId(BRANCH_ID);
+        }
+    }
+
+    @Nested
+    @DisplayName("findByFranchiseId contract and reactive contract (Mockito mock)")
+    class FindByFranchiseId {
+
+        @Test
+        @DisplayName("findByFranchiseId takes one Long and returns Flux<Product>")
+        void shouldDeclareFindByFranchiseIdWithOneLongParameterAndFluxOfProductReturn() throws NoSuchMethodException {
+            Method method = ProductRepository.class.getMethod("findByFranchiseId", Long.class);
+
+            assertThat(method.getName())
+                    .as("the explicit @Query method must keep the name findByFranchiseId")
+                    .isEqualTo("findByFranchiseId");
+            assertThat(method.getReturnType())
+                    .as("findByFranchiseId must return a raw Flux")
+                    .isEqualTo(Flux.class);
+            assertThat(method.getParameterCount())
+                    .as("findByFranchiseId must take exactly one parameter")
+                    .isEqualTo(1);
+            assertThat(method.getParameterTypes()[0])
+                    .as("findByFranchiseId's parameter must be a Long")
+                    .isEqualTo(Long.class);
+            assertThat(ResolvableType.forMethodReturnType(method).getGeneric(0).resolve())
+                    .as("findByFranchiseId must be typed as Flux<Product>, not a raw Flux")
+                    .isEqualTo(Product.class);
+        }
+
+        @Test
+        @DisplayName("emits the products of the franchise and completes")
+        void shouldEmitProductsOfFranchiseAndComplete() {
+            ProductRepository repository = mock(ProductRepository.class);
+            when(repository.findByFranchiseId(FRANCHISE_ID)).thenReturn(Flux.just(FIRST_PRODUCT, SECOND_PRODUCT));
+
+            StepVerifier.create(repository.findByFranchiseId(FRANCHISE_ID))
+                    .expectNextCount(2)
+                    .verifyComplete();
+
+            verify(repository, times(1)).findByFranchiseId(FRANCHISE_ID);
+        }
+
+        @Test
+        @DisplayName("completes without elements when the franchise has no products")
+        void shouldCompleteWithoutElementsWhenFranchiseHasNoProducts() {
+            ProductRepository repository = mock(ProductRepository.class);
+            when(repository.findByFranchiseId(FRANCHISE_ID)).thenReturn(Flux.empty());
+
+            StepVerifier.create(repository.findByFranchiseId(FRANCHISE_ID))
+                    .verifyComplete();
+
+            verify(repository, times(1)).findByFranchiseId(FRANCHISE_ID);
+        }
+
+        @Test
+        @DisplayName("propagates the error when the query fails")
+        void shouldPropagateErrorWhenQueryFails() {
+            ProductRepository repository = mock(ProductRepository.class);
+            IllegalStateException dbFailure = new IllegalStateException("db down");
+            when(repository.findByFranchiseId(FRANCHISE_ID)).thenReturn(Flux.error(dbFailure));
+
+            StepVerifier.create(repository.findByFranchiseId(FRANCHISE_ID))
+                    .expectErrorMatches(error -> error == dbFailure)
+                    .verify();
+
+            verify(repository, times(1)).findByFranchiseId(FRANCHISE_ID);
+        }
+    }
+
+    @Nested
+    @DisplayName("findByBranchIdAndFranchiseId contract and reactive contract (Mockito mock)")
+    class FindByBranchIdAndFranchiseId {
+
+        @Test
+        @DisplayName("findByBranchIdAndFranchiseId takes two Longs and returns Flux<Product>")
+        void shouldDeclareFindByBranchIdAndFranchiseIdWithTwoLongParametersAndFluxOfProductReturn() throws NoSuchMethodException {
+            Method method = ProductRepository.class.getMethod("findByBranchIdAndFranchiseId", Long.class, Long.class);
+
+            assertThat(method.getName())
+                    .as("the explicit @Query method must keep the name findByBranchIdAndFranchiseId")
+                    .isEqualTo("findByBranchIdAndFranchiseId");
+            assertThat(method.getReturnType())
+                    .as("findByBranchIdAndFranchiseId must return a raw Flux")
+                    .isEqualTo(Flux.class);
+            assertThat(method.getParameterCount())
+                    .as("findByBranchIdAndFranchiseId must take exactly two parameters")
+                    .isEqualTo(2);
+            assertThat(method.getParameterTypes())
+                    .as("findByBranchIdAndFranchiseId's parameters must be (Long, Long)")
+                    .containsExactly(Long.class, Long.class);
+            assertThat(ResolvableType.forMethodReturnType(method).getGeneric(0).resolve())
+                    .as("findByBranchIdAndFranchiseId must be typed as Flux<Product>, not a raw Flux")
+                    .isEqualTo(Product.class);
+        }
+
+        @Test
+        @DisplayName("emits only the products of the branch that belongs to the franchise")
+        void shouldEmitIntersectionProductsAndComplete() {
+            ProductRepository repository = mock(ProductRepository.class);
+            when(repository.findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID))
+                    .thenReturn(Flux.just(FIRST_PRODUCT, SECOND_PRODUCT));
+
+            StepVerifier.create(repository.findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID))
+                    .expectNextCount(2)
+                    .verifyComplete();
+
+            verify(repository, times(1)).findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID);
+        }
+
+        @Test
+        @DisplayName("completes without elements when the branch does not belong to the franchise")
+        void shouldCompleteWithoutElementsWhenBranchDoesNotBelongToFranchise() {
+            ProductRepository repository = mock(ProductRepository.class);
+            when(repository.findByBranchIdAndFranchiseId(OTHER_BRANCH_ID, FRANCHISE_ID)).thenReturn(Flux.empty());
+
+            StepVerifier.create(repository.findByBranchIdAndFranchiseId(OTHER_BRANCH_ID, FRANCHISE_ID))
+                    .verifyComplete();
+
+            verify(repository, times(1)).findByBranchIdAndFranchiseId(OTHER_BRANCH_ID, FRANCHISE_ID);
+        }
+
+        @Test
+        @DisplayName("propagates the error when the query fails")
+        void shouldPropagateErrorWhenQueryFails() {
+            ProductRepository repository = mock(ProductRepository.class);
+            IllegalStateException dbFailure = new IllegalStateException("db down");
+            when(repository.findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID))
+                    .thenReturn(Flux.error(dbFailure));
+
+            StepVerifier.create(repository.findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID))
+                    .expectErrorMatches(error -> error == dbFailure)
+                    .verify();
+
+            verify(repository, times(1)).findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID);
         }
     }
 

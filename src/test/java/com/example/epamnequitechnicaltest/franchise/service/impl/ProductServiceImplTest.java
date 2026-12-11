@@ -16,8 +16,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,6 +32,7 @@ import static org.mockito.Mockito.when;
 class ProductServiceImplTest {
 
     private static final Long BRANCH_ID = 10L;
+    private static final Long FRANCHISE_ID = 7L;
     private static final String PRODUCT_NAME = "Product A";
     private static final Long STOCK = 25L;
 
@@ -115,6 +119,203 @@ class ProductServiceImplTest {
                     .verify();
 
             verify(productRepository, times(0)).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("findProducts")
+    class FindProducts {
+
+        private Product firstProduct;
+        private Product secondProduct;
+        private Product thirdProduct;
+        private ProductResponse firstResponse;
+        private ProductResponse secondResponse;
+        private ProductResponse thirdResponse;
+
+        @BeforeEach
+        void setUpProducts() {
+            firstProduct = Product.builder().id(1L).branchId(BRANCH_ID).name("Product A").stock(STOCK).build();
+            secondProduct = Product.builder().id(2L).branchId(BRANCH_ID).name("Product B").stock(STOCK).build();
+            thirdProduct = Product.builder().id(3L).branchId(BRANCH_ID + 1).name("Product C").stock(STOCK).build();
+            firstResponse = new ProductResponse(1L, BRANCH_ID, "Product A", STOCK);
+            secondResponse = new ProductResponse(2L, BRANCH_ID, "Product B", STOCK);
+            thirdResponse = new ProductResponse(3L, BRANCH_ID + 1, "Product C", STOCK);
+        }
+
+        @Test
+        @DisplayName("uses the AND intersection query when both branchId and franchiseId are provided")
+        void shouldUseIntersectionQueryWhenBothFiltersAreProvided() {
+            when(productRepository.findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID))
+                    .thenReturn(Flux.just(firstProduct, secondProduct));
+            when(productMapper.toResponse(firstProduct)).thenReturn(firstResponse);
+            when(productMapper.toResponse(secondProduct)).thenReturn(secondResponse);
+
+            StepVerifier.create(productService.getProducts(BRANCH_ID, FRANCHISE_ID))
+                    .expectNext(List.of(firstResponse, secondResponse))
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID);
+            verify(productRepository, times(0)).findByBranchId(any());
+            verify(productRepository, times(0)).findByFranchiseId(any());
+            verify(productRepository, times(0)).findAll();
+        }
+
+        @Test
+        @DisplayName("filters by branch only when just branchId is provided")
+        void shouldUseFindByBranchIdWhenOnlyBranchIdIsProvided() {
+            when(productRepository.findByBranchId(BRANCH_ID))
+                    .thenReturn(Flux.just(firstProduct, secondProduct));
+            when(productMapper.toResponse(firstProduct)).thenReturn(firstResponse);
+            when(productMapper.toResponse(secondProduct)).thenReturn(secondResponse);
+
+            StepVerifier.create(productService.getProducts(BRANCH_ID, null))
+                    .expectNext(List.of(firstResponse, secondResponse))
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).findByBranchId(BRANCH_ID);
+            verify(productRepository, times(0)).findByBranchIdAndFranchiseId(any(), any());
+            verify(productRepository, times(0)).findByFranchiseId(any());
+            verify(productRepository, times(0)).findAll();
+        }
+
+        @Test
+        @DisplayName("filters by franchise only when just franchiseId is provided")
+        void shouldUseFindByFranchiseIdWhenOnlyFranchiseIdIsProvided() {
+            when(productRepository.findByFranchiseId(FRANCHISE_ID))
+                    .thenReturn(Flux.just(firstProduct, secondProduct, thirdProduct));
+            when(productMapper.toResponse(firstProduct)).thenReturn(firstResponse);
+            when(productMapper.toResponse(secondProduct)).thenReturn(secondResponse);
+            when(productMapper.toResponse(thirdProduct)).thenReturn(thirdResponse);
+
+            StepVerifier.create(productService.getProducts(null, FRANCHISE_ID))
+                    .expectNext(List.of(firstResponse, secondResponse, thirdResponse))
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).findByFranchiseId(FRANCHISE_ID);
+            verify(productRepository, times(0)).findByBranchIdAndFranchiseId(any(), any());
+            verify(productRepository, times(0)).findByBranchId(any());
+            verify(productRepository, times(0)).findAll();
+        }
+
+        @Test
+        @DisplayName("returns all products when neither filter is provided")
+        void shouldUseFindAllWhenNeitherFilterIsProvided() {
+            when(productRepository.findAll())
+                    .thenReturn(Flux.just(firstProduct, secondProduct, thirdProduct));
+            when(productMapper.toResponse(firstProduct)).thenReturn(firstResponse);
+            when(productMapper.toResponse(secondProduct)).thenReturn(secondResponse);
+            when(productMapper.toResponse(thirdProduct)).thenReturn(thirdResponse);
+
+            StepVerifier.create(productService.getProducts(null, null))
+                    .expectNext(List.of(firstResponse, secondResponse, thirdResponse))
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).findAll();
+            verify(productRepository, times(0)).findByBranchIdAndFranchiseId(any(), any());
+            verify(productRepository, times(0)).findByBranchId(any());
+            verify(productRepository, times(0)).findByFranchiseId(any());
+        }
+
+        @Test
+        @DisplayName("emits an empty list when the intersection query has no matches")
+        void shouldReturnEmptyListWhenIntersectionQueryIsEmpty() {
+            when(productRepository.findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID))
+                    .thenReturn(Flux.empty());
+
+            StepVerifier.create(productService.getProducts(BRANCH_ID, FRANCHISE_ID))
+                    .expectNext(List.of())
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID);
+            verify(productRepository, times(0)).findByBranchId(any());
+            verify(productRepository, times(0)).findByFranchiseId(any());
+            verify(productRepository, times(0)).findAll();
+        }
+
+        @Test
+        @DisplayName("emits an empty list when the branch query has no matches")
+        void shouldReturnEmptyListWhenBranchQueryIsEmpty() {
+            when(productRepository.findByBranchId(BRANCH_ID)).thenReturn(Flux.empty());
+
+            StepVerifier.create(productService.getProducts(BRANCH_ID, null))
+                    .expectNext(List.of())
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).findByBranchId(BRANCH_ID);
+            verify(productRepository, times(0)).findByBranchIdAndFranchiseId(any(), any());
+            verify(productRepository, times(0)).findByFranchiseId(any());
+            verify(productRepository, times(0)).findAll();
+        }
+
+        @Test
+        @DisplayName("emits an empty list when the franchise query has no matches")
+        void shouldReturnEmptyListWhenFranchiseQueryIsEmpty() {
+            when(productRepository.findByFranchiseId(FRANCHISE_ID)).thenReturn(Flux.empty());
+
+            StepVerifier.create(productService.getProducts(null, FRANCHISE_ID))
+                    .expectNext(List.of())
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).findByFranchiseId(FRANCHISE_ID);
+            verify(productRepository, times(0)).findByBranchIdAndFranchiseId(any(), any());
+            verify(productRepository, times(0)).findByBranchId(any());
+            verify(productRepository, times(0)).findAll();
+        }
+
+        @Test
+        @DisplayName("emits an empty list when the unfiltered query has no matches")
+        void shouldReturnEmptyListWhenUnfilteredQueryIsEmpty() {
+            when(productRepository.findAll()).thenReturn(Flux.empty());
+
+            StepVerifier.create(productService.getProducts(null, null))
+                    .expectNext(List.of())
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).findAll();
+            verify(productRepository, times(0)).findByBranchIdAndFranchiseId(any(), any());
+            verify(productRepository, times(0)).findByBranchId(any());
+            verify(productRepository, times(0)).findByFranchiseId(any());
+        }
+
+        @Test
+        @DisplayName("propagates the error when the intersection or franchise query fails")
+        void shouldPropagateErrorWhenIntersectionOrFranchiseQueryFails() {
+            when(productRepository.findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID))
+                    .thenReturn(Flux.error(new IllegalStateException("db down")));
+            when(productRepository.findByFranchiseId(FRANCHISE_ID))
+                    .thenReturn(Flux.error(new IllegalStateException("db down")));
+
+            StepVerifier.create(productService.getProducts(BRANCH_ID, FRANCHISE_ID))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            StepVerifier.create(productService.getProducts(null, FRANCHISE_ID))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            verify(productRepository, times(1)).findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID);
+            verify(productRepository, times(1)).findByFranchiseId(FRANCHISE_ID);
+        }
+
+        @Test
+        @DisplayName("propagates the error when the branch or unfiltered query fails")
+        void shouldPropagateErrorWhenBranchOrUnfilteredQueryFails() {
+            when(productRepository.findByBranchId(BRANCH_ID))
+                    .thenReturn(Flux.error(new IllegalStateException("db down")));
+            when(productRepository.findAll())
+                    .thenReturn(Flux.error(new IllegalStateException("db down")));
+
+            StepVerifier.create(productService.getProducts(BRANCH_ID, null))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            StepVerifier.create(productService.getProducts(null, null))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            verify(productRepository, times(1)).findByBranchId(BRANCH_ID);
+            verify(productRepository, times(1)).findAll();
         }
     }
 }

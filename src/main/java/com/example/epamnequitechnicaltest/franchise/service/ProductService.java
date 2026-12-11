@@ -4,6 +4,8 @@ import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 /**
  * Use-case contract for the product bounded context. Returns {@code Mono} so the
  * caller composes the flow without blocking, per the project reactive conventions.
@@ -19,4 +21,20 @@ public interface ProductService {
      * @return a {@code Mono} emitting the response of the persisted product
      */
     Mono<ProductResponse> addProduct(ProductRequest request);
+
+    /**
+     * Lists products, optionally filtered by branch and/or franchise. The filter is
+     * selected by the following decision order (user decision): when BOTH
+     * {@code branchId} and {@code franchiseId} are non-null, the filter is the AND
+     * intersection (products of the branch that the franchise also owns); when only
+     * {@code branchId} is non-null, only that branch's products; when only
+     * {@code franchiseId} is non-null, the products of every branch of the franchise;
+     * when both are {@code null}, all products. No pagination by design. An empty
+     * result is an emitted empty list, never an error.
+     *
+     * @param branchId    optional branch identifier; {@code null} means no branch filter
+     * @param franchiseId optional franchise identifier; {@code null} means no franchise filter
+     * @return a {@code Mono} emitting the list of matching product responses
+     */
+    Mono<List<ProductResponse>> getProducts(Long branchId, Long franchiseId);
 }

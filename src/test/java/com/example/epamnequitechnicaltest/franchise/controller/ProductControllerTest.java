@@ -17,6 +17,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
@@ -120,6 +122,118 @@ class ProductControllerTest {
                     .jsonPath("$.errors[0].field").isEqualTo("branchId");
 
             verify(productService, times(0)).addProduct(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("findProducts")
+    class FindProducts {
+
+        @Test
+        @DisplayName("shouldReturnAllProductsWhenBranchIdIsNotProvided")
+        void shouldReturnAllProductsWhenBranchIdIsNotProvided() {
+            when(productService.getProducts(null, null))
+                    .thenReturn(Mono.just(List.of(
+                            new ProductResponse(100L, 1L, "Cuenta de ahorros", 50L),
+                            new ProductResponse(101L, 2L, "Cuenta corriente", 30L))));
+
+            webTestClient.get()
+                    .uri(PRODUCTS_PATH)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectHeader().doesNotExist("Location")
+                    .expectBody()
+                    .jsonPath("$.length()").isEqualTo(2)
+                    .jsonPath("$[0].id").isEqualTo(100)
+                    .jsonPath("$[0].branchId").isEqualTo(1)
+                    .jsonPath("$[0].name").isEqualTo("Cuenta de ahorros")
+                    .jsonPath("$[0].stock").isEqualTo(50);
+
+            verify(productService, times(1)).getProducts(null, null);
+        }
+
+        @Test
+        @DisplayName("shouldReturnFilteredProductsWhenBranchIdIsProvided")
+        void shouldReturnFilteredProductsWhenBranchIdIsProvided() {
+            when(productService.getProducts(1L, null))
+                    .thenReturn(Mono.just(List.of(
+                            new ProductResponse(100L, 1L, "Cuenta de ahorros", 50L))));
+
+            webTestClient.get()
+                    .uri(PRODUCTS_PATH + "?branchId=1")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectHeader().doesNotExist("Location")
+                    .expectBody()
+                    .jsonPath("$.length()").isEqualTo(1)
+                    .jsonPath("$[0].id").isEqualTo(100)
+                    .jsonPath("$[0].branchId").isEqualTo(1)
+                    .jsonPath("$[0].name").isEqualTo("Cuenta de ahorros")
+                    .jsonPath("$[0].stock").isEqualTo(50);
+
+            verify(productService, times(1)).getProducts(1L, null);
+            verify(productService, times(0)).getProducts(null, null);
+        }
+
+        @Test
+        @DisplayName("shouldReturnIntersectionWhenBothBranchIdAndFranchiseIdAreProvided")
+        void shouldReturnIntersectionWhenBothBranchIdAndFranchiseIdAreProvided() {
+            when(productService.getProducts(1L, 2L))
+                    .thenReturn(Mono.just(List.of(
+                            new ProductResponse(100L, 1L, "Cuenta de ahorros", 50L))));
+
+            webTestClient.get()
+                    .uri(PRODUCTS_PATH + "?branchId=1&franchiseId=2")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.length()").isEqualTo(1)
+                    .jsonPath("$[0].id").isEqualTo(100)
+                    .jsonPath("$[0].branchId").isEqualTo(1)
+                    .jsonPath("$[0].name").isEqualTo("Cuenta de ahorros")
+                    .jsonPath("$[0].stock").isEqualTo(50);
+
+            verify(productService, times(1)).getProducts(1L, 2L);
+            verify(productService, times(0)).getProducts(1L, null);
+            verify(productService, times(0)).getProducts(null, 2L);
+            verify(productService, times(0)).getProducts(null, null);
+        }
+
+        @Test
+        @DisplayName("shouldReturnFranchiseProductsWhenOnlyFranchiseIdIsProvided")
+        void shouldReturnFranchiseProductsWhenOnlyFranchiseIdIsProvided() {
+            when(productService.getProducts(null, 2L))
+                    .thenReturn(Mono.just(List.of(
+                            new ProductResponse(100L, 1L, "Cuenta de ahorros", 50L),
+                            new ProductResponse(101L, 3L, "Cuenta corriente", 30L))));
+
+            webTestClient.get()
+                    .uri(PRODUCTS_PATH + "?franchiseId=2")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.length()").isEqualTo(2)
+                    .jsonPath("$[0].id").isEqualTo(100)
+                    .jsonPath("$[1].id").isEqualTo(101);
+
+            verify(productService, times(1)).getProducts(null, 2L);
+            verify(productService, times(0)).getProducts(null, null);
+        }
+
+        @Test
+        @DisplayName("shouldReturnEmptyArrayWhenThereAreNoProducts")
+        void shouldReturnEmptyArrayWhenThereAreNoProducts() {
+            when(productService.getProducts(null, null))
+                    .thenReturn(Mono.just(List.of()));
+
+            webTestClient.get()
+                    .uri(PRODUCTS_PATH)
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.length()").isEqualTo(0);
+
+            verify(productService, times(1)).getProducts(null, null);
         }
     }
 }
