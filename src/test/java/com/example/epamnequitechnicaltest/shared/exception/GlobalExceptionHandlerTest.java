@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.resource.NoResourceFoundException;
 import reactor.core.publisher.Mono;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -85,6 +86,25 @@ class GlobalExceptionHandlerTest {
                     .jsonPath("$.id").isEqualTo(99);
 
             verify(franchiseService, times(1)).getAllFranchises();
+        }
+    }
+
+    @Nested
+    @DisplayName("handleNoResourceFound")
+    class HandleNoResourceFound {
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus404WhenPathIsNotMapped")
+        void shouldReturnProblemDetailWithStatus404WhenPathIsNotMapped() {
+            webTestClient.get()
+                    .uri("/api/v1/does-not-exist")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(404)
+                    .jsonPath("$.title").isEqualTo("Not Found")
+                    .jsonPath("$.detail").isEqualTo("No resource found for this path");
         }
     }
 

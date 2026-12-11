@@ -37,6 +37,15 @@ services:
     # No `ports:` on purpose: the DB must never be exposed to the host.
 
   app:
+    # App health is determined by the HEALTHCHECK defined in docker/Dockerfile
+    # (curl -fsS http://localhost:8080/actuator/health). Compose inherits an
+    # image-defined HEALTHCHECK, so no compose-level `healthcheck:` is declared
+    # here: `curl` is only guaranteed inside the image, and keeping a single
+    # definition avoids two sources of truth. `docker compose ps` shows the
+    # Health column from the inherited check.
+    #
+    # Start gating: depends_on with condition: service_healthy means the app
+    # container is only started once the db's pg_isready healthcheck passes.
     build:
       context: ..
       dockerfile: docker/Dockerfile
@@ -57,8 +66,6 @@ services:
     networks:
       - backend
     restart: unless-stopped
-    # No container healthcheck: the JRE image ships no curl/wget and the app
-    # exposes no actuator endpoint (documented in docker/Dockerfile).
 
 networks:
   # internal: true -> no gateway to the outside; containers attached here can

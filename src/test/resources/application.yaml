@@ -5,3 +5,22 @@ spring:
     url: r2dbc:h2:mem:///franquicias_test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;CASE_INSENSITIVE_IDENTIFIERS=TRUE
     username: sa
     password: ""
+
+# Mirrors the management block of src/main/resources/application.yaml: this
+# test yaml shadows the main one on the test classpath (same file name,
+# target/test-classes precedes target/classes), so without this copy the test
+# context would run with Boot's default exposure and the ActuatorEndpointsTest
+# contract (only health and info published) would not hold.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: false

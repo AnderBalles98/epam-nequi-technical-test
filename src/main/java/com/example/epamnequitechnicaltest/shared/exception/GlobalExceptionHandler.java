@@ -7,6 +7,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.reactive.resource.NoResourceFoundException;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -59,6 +60,24 @@ public class GlobalExceptionHandler {
         problemDetail.setTitle("Not Found");
         problemDetail.setProperty("resource", exception.getResource());
         problemDetail.setProperty("id", exception.getId());
+        return Mono.just(problemDetail);
+    }
+
+    /**
+     * Maps requests for unmapped paths to a 404 problem document instead of
+     * letting the catch-all turn WebFlux's NoResourceFoundException into a
+     * misleading 500. Covers unknown URLs, typos and actuator endpoints that
+     * are deliberately not exposed over HTTP.
+     *
+     * @param exception the no-resource-found exception thrown by the router
+     * @return a {@code Mono} emitting the 404 problem detail
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public Mono<ProblemDetail> handleNoResourceFound(NoResourceFoundException exception) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                "No resource found for this path");
+        problemDetail.setTitle("Not Found");
         return Mono.just(problemDetail);
     }
 

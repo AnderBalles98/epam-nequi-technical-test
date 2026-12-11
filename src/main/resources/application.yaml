@@ -28,3 +28,20 @@ spring:
   sql:
     init:
       mode: never
+
+# Actuator exposure policy: only /actuator/health and /actuator/info are
+# published over HTTP; every other endpoint stays closed and health details
+# are never exposed (decision for task 18.1).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: false

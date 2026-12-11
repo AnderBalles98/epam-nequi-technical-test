@@ -35,10 +35,14 @@ RUN ./mvnw -B -q clean package -DskipTests
 # ---------------------------------------------------------------------------
 FROM eclipse-temurin:21-jre AS runtime
 
-# No HEALTHCHECK is defined: the app has no actuator/health endpoint (no
-# spring-boot-starter-actuator dependency) and the base image ships no curl
-# or wget, so any check would be a guess. Add one only after exposing a
-# health endpoint or installing a probing tool deliberately.
+# Install curl as the healthcheck probe tool. eclipse-temurin:21-jre (Debian
+# slim) ships neither curl nor wget, so the tool is installed deliberately in
+# one layer (before copying the jar, so source changes do not invalidate the
+# apt cache) and the apt lists are removed afterwards to keep the layer small.
+# The install runs as root (before USER app); curl works fine as user `app`.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 1001 app \
     && useradd --system --uid 1001 --gid app --create-home --home-dir /app app
@@ -54,5 +58,15 @@ ENV JAVA_OPTS=""
 
 # Production DB config via environment (see application.yaml):
 # DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD.
+
+# Container healthcheck: probes GET http://localhost:8080/actuator/health
+# inside the container. The app exposes only the `health` and `info`
+# Actuator endpoints over HTTP (see application.yaml), and /actuator/health
+# returns 200 with {"status":"UP"} when healthy; `curl -f` fails on any
+# non-2xx/3xx status. start-period=40s covers JVM startup and DB connection
+# before failures are counted; 3 consecutive failed probes mark the
+# container unhealthy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD curl -fsS http://localhost:8080/actuator/health || exit 1
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

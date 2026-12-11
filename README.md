@@ -85,9 +85,29 @@ docker compose -f docker/docker-compose.yml down
 docker compose -f docker/docker-compose.yml up --build
 ```
 
+## Health and metrics
+
+The application publishes a deliberately restricted Actuator surface: only **`GET /actuator/health`** and **`GET /actuator/info`** are exposed over HTTP (`management.endpoints.web.exposure.include: health,info` in `src/main/resources/application.yaml`). Every other actuator endpoint (`env`, `beans`, `metrics`, ...) is disabled and answers `404`.
+
+| Endpoint | What it returns | Example |
+|---|---|---|
+| `GET /actuator/health` | Aggregate application health as `{"status":"UP"}` when healthy (non-2xx otherwise) | `curl -s http://localhost:8080/actuator/health` → `{"status":"UP"}` |
+| `GET /actuator/info` | Application info (only the build info is included; environment details are disabled with `management.info.env.enabled: false`) | `curl -s http://localhost:8080/actuator/info` |
+
+Health **details are not exposed** (`management.endpoint.health.show-details: never`): the endpoint reports only the aggregate status, never component-level information such as the database connection.
+
+The runtime image defines a container `HEALTHCHECK` that probes that endpoint from inside the container:
+
+```dockerfile
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD curl -fsS http://localhost:8080/actuator/health || exit 1
+```
+
+`docker/docker-compose.yml` declares no compose-level healthcheck for the `app` service, so it **inherits the image-defined check** — `docker compose -f docker/docker-compose.yml ps` shows the app's status (`starting` during the 40s start period, then `healthy`/`unhealthy`). After 3 consecutive failed probes (30s apart, 5s timeout each) the container is marked `unhealthy`.
+
 ## Limitations
 
-- **No health endpoint / container HEALTHCHECK**: the app has no actuator endpoint and the JRE runtime image ships no `curl`/`wget`, so the `app` container defines no `HEALTHCHECK`. Only the `db` service has a healthcheck (`pg_isready`).
+- The health endpoint exposes no details: `management.endpoint.health.show-details: never`, so `/actuator/health` never reveals component-level information (see [Health and metrics](#health-and-metrics)).
 - The database does not persist data across container recreation (see [Database lifecycle](#database-lifecycle)).
 
 ## Local deployment
