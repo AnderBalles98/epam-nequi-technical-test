@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.controller;
 
+import com.example.epamnequitechnicaltest.franchise.dto.ProductRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
 import com.example.epamnequitechnicaltest.franchise.dto.StockUpdateRequest;
@@ -302,6 +303,75 @@ class ProductControllerTest {
                                     String.valueOf(detail).contains("Product")));
 
             verify(productService, times(1)).updateStock(eq(100L), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("renameProduct")
+    class RenameProduct {
+
+        @Test
+        @DisplayName("shouldReturnRenamedProductWhenNameIsValid")
+        void shouldReturnRenamedProductWhenNameIsValid() {
+            when(productService.renameProduct(eq(100L), any()))
+                    .thenReturn(Mono.just(new ProductResponse(100L, 1L, "Cuenta premium", 50L)));
+
+            ArgumentCaptor<ProductRenameRequest> captor = ArgumentCaptor.forClass(ProductRenameRequest.class);
+
+            webTestClient.put()
+                    .uri(PRODUCTS_PATH + "/100")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"Cuenta premium\"}")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectHeader().doesNotExist("Location")
+                    .expectBody()
+                    .jsonPath("$.id").isEqualTo(100)
+                    .jsonPath("$.branchId").isEqualTo(1)
+                    .jsonPath("$.name").isEqualTo("Cuenta premium")
+                    .jsonPath("$.stock").isEqualTo(50);
+
+            verify(productService, times(1)).renameProduct(eq(100L), captor.capture());
+            assertThat(captor.getValue().name()).isEqualTo("Cuenta premium");
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus400WhenNameIsBlank")
+        void shouldReturnProblemDetailWithStatus400WhenNameIsBlank() {
+            webTestClient.put()
+                    .uri(PRODUCTS_PATH + "/100")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"   \"}")
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(400)
+                    .jsonPath("$.errors[0].field").isEqualTo("name");
+
+            verify(productService, times(0)).renameProduct(any(), any());
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus404WhenProductDoesNotExist")
+        void shouldReturnProblemDetailWithStatus404WhenProductDoesNotExist() {
+            when(productService.renameProduct(eq(100L), any()))
+                    .thenReturn(Mono.error(new ResourceNotFoundException("Product", 100L)));
+
+            webTestClient.put()
+                    .uri(PRODUCTS_PATH + "/100")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"Cuenta premium\"}")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(404)
+                    .jsonPath("$.detail").value(detail ->
+                            org.junit.jupiter.api.Assertions.assertTrue(
+                                    String.valueOf(detail).contains("Product")));
+
+            verify(productService, times(1)).renameProduct(eq(100L), any());
         }
     }
 

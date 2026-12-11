@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.service;
 
+import com.example.epamnequitechnicaltest.franchise.dto.ProductRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
 import com.example.epamnequitechnicaltest.franchise.dto.StockUpdateRequest;
@@ -66,4 +67,20 @@ public interface ProductService {
      * @return a {@code Mono} emitting the response of the updated product
      */
     Mono<ProductResponse> updateStock(Long productId, StockUpdateRequest request);
+
+    /**
+     * Renames the product with the given identifier. Uses PUT semantics: the request
+     * carries the single mandatory name attribute, so it fully replaces the stored
+     * name. Emits the renamed product (mapped response, HTTP 200 upstream) on success;
+     * fails with
+     * {@link com.example.epamnequitechnicaltest.shared.exception.ResourceNotFoundException}
+     * (HTTP 404 upstream) when no product with that identifier exists. Only the name
+     * column changes; the stock column (and the rest of the row, version-guarded by
+     * optimistic locking) is untouched.
+     *
+     * @param productId identifier of the product to rename
+     * @param request   the rename payload, validated upstream
+     * @return a {@code Mono} emitting the response of the renamed product
+     */
+    Mono<ProductResponse> renameProduct(Long productId, ProductRenameRequest request);
 }

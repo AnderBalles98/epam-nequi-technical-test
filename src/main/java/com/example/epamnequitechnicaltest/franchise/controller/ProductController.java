@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.controller;
 
+import com.example.epamnequitechnicaltest.franchise.dto.ProductRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
 import com.example.epamnequitechnicaltest.franchise.service.ProductService;
@@ -91,6 +92,27 @@ public class ProductController {
             @PathVariable Long productId,
             @Valid @RequestBody StockUpdateRequest request) {
         return productService.updateStock(productId, request);
+    }
+
+    /**
+     * Replaces the name of the existing product identified by
+     * {@code productId}. PUT is used because the name is the only, mandatory
+     * field of this operation, so the payload always fully replaces it; the
+     * stock is NOT touched here (use
+     * {@code PUT /api/v1/products/{productId}/stock} for that). Responds with
+     * 200 OK and the updated product representation; a 400
+     * {@code application/problem+json} document is emitted for a blank name,
+     * and a 404 when the product does not exist.
+     *
+     * @param productId identifier of the product to rename
+     * @param request   the validated payload carrying the new name
+     * @return a {@code Mono} emitting 200 OK with the updated product representation
+     */
+    @PutMapping("/{productId}")
+    public Mono<ProductResponse> renameProduct(
+            @PathVariable Long productId,
+            @Valid @RequestBody ProductRenameRequest request) {
+        return productService.renameProduct(productId, request);
     }
 
     /**

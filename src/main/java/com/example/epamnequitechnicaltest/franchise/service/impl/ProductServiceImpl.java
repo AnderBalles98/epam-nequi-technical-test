@@ -1,6 +1,7 @@
 package com.example.epamnequitechnicaltest.franchise.service.impl;
 
 import com.example.epamnequitechnicaltest.franchise.domain.Product;
+import com.example.epamnequitechnicaltest.franchise.dto.ProductRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.ProductResponse;
 import com.example.epamnequitechnicaltest.franchise.dto.StockUpdateRequest;
@@ -92,6 +93,25 @@ public class ProductServiceImpl implements ProductService {
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("Product", productId)))
                 .flatMap(product -> {
                     product.setStock(request.stock());
+                    return productRepository.save(product);
+                })
+                .map(productMapper::toResponse);
+    }
+
+    /**
+     * Renames through a strictly sequential read-modify-write chain: find, mutate the
+     * name, save. {@code Mono.zip} does not apply here because the two steps are
+     * strictly dependent (the save needs the entity produced by the find); zip would
+     * only parallelize independent publishers. Because the loaded entity carries its
+     * {@code @Version}, the save issues an optimistic-locked UPDATE of the existing
+     * row; only the name changes, the stock column is untouched.
+     */
+    @Override
+    public Mono<ProductResponse> renameProduct(Long productId, ProductRenameRequest request) {
+        return productRepository.findById(productId)
+                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Product", productId)))
+                .flatMap(product -> {
+                    product.setName(request.name());
                     return productRepository.save(product);
                 })
                 .map(productMapper::toResponse);
