@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.service.impl;
 
+import com.example.epamnequitechnicaltest.franchise.dto.BranchRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchResponse;
 import com.example.epamnequitechnicaltest.franchise.mapper.BranchMapper;
@@ -53,5 +54,23 @@ public class BranchServiceImpl implements BranchService {
                     : branchRepository.findByFranchiseId(franchiseId);
             return branches.map(branchMapper::toResponse).collectList();
         });
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * A plain read-modify-write chain: find, mutate the name, save. {@code Mono.zip}
+     * does not apply here because the two steps are strictly dependent (the save needs
+     * the entity produced by the find); zip would only parallelize independent publishers.
+     */
+    @Override
+    public Mono<BranchResponse> renameBranch(Long branchId, BranchRenameRequest request) {
+        return branchRepository.findById(branchId)
+                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Branch", branchId)))
+                .flatMap(branch -> {
+                    branch.setName(request.name());
+                    return branchRepository.save(branch);
+                })
+                .map(branchMapper::toResponse);
     }
 }

@@ -1,6 +1,7 @@
 package com.example.epamnequitechnicaltest.franchise.service.impl;
 
 import com.example.epamnequitechnicaltest.franchise.domain.Branch;
+import com.example.epamnequitechnicaltest.franchise.dto.BranchRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchResponse;
 import com.example.epamnequitechnicaltest.franchise.mapper.BranchMapper;
@@ -210,6 +211,62 @@ class BranchServiceImplTest {
 
             verify(branchRepository, times(1)).findByFranchiseId(FRANCHISE_ID);
             verify(branchRepository, times(1)).findAll();
+        }
+    }
+
+    @Nested
+    @DisplayName("renameBranch")
+    class RenameBranch {
+
+        private static final Long EXISTING_ID = 10L;
+        private static final BranchRenameRequest RENAME_REQUEST = new BranchRenameRequest("New");
+
+        @Test
+        @DisplayName("updates the existing branch name and returns the renamed response")
+        void shouldRenameBranchAndReturnResponseWhenBranchExists() {
+            Branch existing = Branch.builder().id(EXISTING_ID).franchiseId(FRANCHISE_ID).name("Old").build();
+            Branch renamed = Branch.builder().id(EXISTING_ID).franchiseId(FRANCHISE_ID).name("New").build();
+            BranchResponse expectedResponse = new BranchResponse(EXISTING_ID, FRANCHISE_ID, "New");
+
+            when(branchRepository.findById(EXISTING_ID)).thenReturn(Mono.just(existing));
+            when(branchRepository.save(any(Branch.class))).thenReturn(Mono.just(renamed));
+            when(branchMapper.toResponse(renamed)).thenReturn(expectedResponse);
+
+            StepVerifier.create(branchService.renameBranch(EXISTING_ID, RENAME_REQUEST))
+                    .expectNext(expectedResponse)
+                    .verifyComplete();
+
+            ArgumentCaptor<Branch> savedCaptor = ArgumentCaptor.forClass(Branch.class);
+            verify(branchRepository, times(1)).findById(EXISTING_ID);
+            verify(branchRepository, times(1)).save(savedCaptor.capture());
+            assertThat(savedCaptor.getValue().getId()).isEqualTo(EXISTING_ID);
+            assertThat(savedCaptor.getValue().getFranchiseId()).isEqualTo(FRANCHISE_ID);
+            assertThat(savedCaptor.getValue().getName()).isEqualTo("New");
+        }
+
+        @Test
+        @DisplayName("fails with ResourceNotFoundException when the branch does not exist")
+        void shouldFailWithResourceNotFoundExceptionWhenBranchDoesNotExist() {
+            when(branchRepository.findById(EXISTING_ID)).thenReturn(Mono.empty());
+
+            StepVerifier.create(branchService.renameBranch(EXISTING_ID, RENAME_REQUEST))
+                    .expectErrorMatches(error -> error instanceof ResourceNotFoundException
+                            && error.getMessage().contains(String.valueOf(EXISTING_ID)))
+                    .verify();
+
+            verify(branchRepository, times(0)).save(any(Branch.class));
+        }
+
+        @Test
+        @DisplayName("propagates the error when findById fails")
+        void shouldPropagateErrorWhenFindByIdFails() {
+            when(branchRepository.findById(EXISTING_ID)).thenReturn(Mono.error(new IllegalStateException("db down")));
+
+            StepVerifier.create(branchService.renameBranch(EXISTING_ID, RENAME_REQUEST))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            verify(branchRepository, times(0)).save(any(Branch.class));
         }
     }
 }

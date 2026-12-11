@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.controller;
 
+import com.example.epamnequitechnicaltest.franchise.dto.BranchRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchResponse;
 import com.example.epamnequitechnicaltest.franchise.service.BranchService;
@@ -127,6 +128,70 @@ class BranchControllerTest {
                     .jsonPath("$.detail").isNotEmpty();
 
             verify(branchService, times(0)).addBranch(any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("renameBranch")
+    class RenameBranch {
+
+        @Test
+        @DisplayName("shouldReturnRenamedBranchWhenNameIsValid")
+        void shouldReturnRenamedBranchWhenNameIsValid() {
+            when(branchService.renameBranch(eq(10L), any()))
+                    .thenReturn(Mono.just(new BranchResponse(10L, FRANCHISE_ID, "Sucursal Nueva")));
+
+            ArgumentCaptor<BranchRenameRequest> captor =
+                    ArgumentCaptor.forClass(BranchRenameRequest.class);
+
+            webTestClient.put()
+                    .uri(BRANCHES_PATH + "/10")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"Sucursal Nueva\"}")
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectHeader().doesNotExist("Location")
+                    .expectBody()
+                    .jsonPath("$.id").isEqualTo(10)
+                    .jsonPath("$.franchiseId").isEqualTo(FRANCHISE_ID)
+                    .jsonPath("$.name").isEqualTo("Sucursal Nueva");
+
+            verify(branchService, times(1)).renameBranch(eq(10L), captor.capture());
+            assertThat(captor.getValue().name()).isEqualTo("Sucursal Nueva");
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus400WhenNameIsBlank")
+        void shouldReturnProblemDetailWithStatus400WhenNameIsBlank() {
+            webTestClient.put()
+                    .uri(BRANCHES_PATH + "/10")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"   \"}")
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .expectBody()
+                    .jsonPath("$.errors[0].field").isEqualTo("name");
+
+            verify(branchService, times(0)).renameBranch(any(), any());
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus404WhenBranchDoesNotExist")
+        void shouldReturnProblemDetailWithStatus404WhenBranchDoesNotExist() {
+            when(branchService.renameBranch(eq(10L), any()))
+                    .thenReturn(Mono.error(new ResourceNotFoundException("Branch", 10L)));
+
+            webTestClient.put()
+                    .uri(BRANCHES_PATH + "/10")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"Sucursal Nueva\"}")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .expectBody()
+                    .jsonPath("$.detail").value(detail ->
+                            org.assertj.core.api.Assertions.assertThat((String) detail).contains("Branch"));
         }
     }
 

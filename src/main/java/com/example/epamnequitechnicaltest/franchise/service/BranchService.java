@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.service;
 
+import com.example.epamnequitechnicaltest.franchise.dto.BranchRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchResponse;
 import reactor.core.publisher.Mono;
@@ -31,4 +32,15 @@ public interface BranchService {
      * @return a {@code Mono} emitting the list of matching branch responses
      */
     Mono<List<BranchResponse>> getBranches(Long franchiseId);
+
+    /**
+     * Renames an existing branch. Uses PUT semantics: the request carries the
+     * single mandatory name attribute, so it fully replaces the stored value.
+     *
+     * @param branchId the identifier of the branch to rename
+     * @param request  the rename payload, validated upstream
+     * @return a {@code Mono} emitting the 200-worthy response of the renamed branch;
+     *         errors with {@code ResourceNotFoundException} when the branch does not exist
+     */
+    Mono<BranchResponse> renameBranch(Long branchId, BranchRenameRequest request);
 }

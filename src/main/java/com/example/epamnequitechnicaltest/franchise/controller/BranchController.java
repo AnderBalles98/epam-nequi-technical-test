@@ -1,5 +1,6 @@
 package com.example.epamnequitechnicaltest.franchise.controller;
 
+import com.example.epamnequitechnicaltest.franchise.dto.BranchRenameRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.BranchResponse;
 import com.example.epamnequitechnicaltest.franchise.service.BranchService;
@@ -8,7 +9,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -62,5 +65,22 @@ public class BranchController {
     public Mono<List<BranchResponse>> findBranches(
             @RequestParam(required = false) Long franchiseId) {
         return branchService.getBranches(franchiseId);
+    }
+
+    /**
+     * Replaces the branch name identified by the path variable (PUT, single
+     * mandatory field). Responds with 200 OK and the updated branch
+     * representation (no Location header), 400 when the name is blank, and
+     * 404 when the branch does not exist.
+     *
+     * @param branchId the identifier of the branch to rename
+     * @param request  the validated rename payload carrying the new name
+     * @return a {@code Mono} emitting the updated branch representation
+     */
+    @PutMapping("/{branchId}")
+    public Mono<BranchResponse> renameBranch(
+            @PathVariable Long branchId,
+            @Valid @RequestBody BranchRenameRequest request) {
+        return branchService.renameBranch(branchId, request);
     }
 }
