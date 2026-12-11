@@ -1,0 +1,45 @@
+package com.example.epamnequitechnicaltest.franchise.service.impl;
+
+import com.example.epamnequitechnicaltest.franchise.dto.BranchRequest;
+import com.example.epamnequitechnicaltest.franchise.dto.BranchResponse;
+import com.example.epamnequitechnicaltest.franchise.mapper.BranchMapper;
+import com.example.epamnequitechnicaltest.franchise.repository.BranchRepository;
+import com.example.epamnequitechnicaltest.franchise.repository.FranchiseRepository;
+import com.example.epamnequitechnicaltest.franchise.service.BranchService;
+import com.example.epamnequitechnicaltest.shared.exception.ResourceNotFoundException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+
+/**
+ * Reactive implementation of {@link BranchService}.
+ * <p>
+ * The flow is a strictly sequential chain, NOT a {@code Mono.zip} composition: the
+ * {@code save} call depends on the outcome of the existence check, so the two calls
+ * cannot run concurrently. {@code Mono.zip} subscribes to its sources in parallel and
+ * would attempt the insert even when the franchise does not exist; the sequential
+ * {@code flatMap} (or {@code then} + chained save) preserves the "check first, then
+ * save" ordering while still never blocking.
+ */
+@Service
+@RequiredArgsConstructor
+public class BranchServiceImpl implements BranchService {
+
+    private final FranchiseRepository franchiseRepository;
+
+    private final BranchRepository branchRepository;
+
+    private final BranchMapper branchMapper;
+
+    @Override
+    public Mono<BranchResponse> addBranch(Long franchiseId, BranchRequest request) {
+        return franchiseRepository.existsById(franchiseId)
+                .flatMap(franchiseExists -> {
+                    if (!franchiseExists) {
+                        return Mono.error(new ResourceNotFoundException("Franchise", franchiseId));
+                    }
+                    return branchRepository.save(branchMapper.toEntity(franchiseId, request))
+                            .map(branchMapper::toResponse);
+                });
+    }
+}

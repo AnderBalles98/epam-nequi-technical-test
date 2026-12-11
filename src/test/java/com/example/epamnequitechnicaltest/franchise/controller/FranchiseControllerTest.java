@@ -40,8 +40,8 @@ class FranchiseControllerTest {
     class CreateFranchise {
 
         @Test
-        @DisplayName("shouldReturnCreatedWithLocationWhenRequestIsValid")
-        void shouldReturnCreatedWithLocationWhenRequestIsValid() {
+        @DisplayName("shouldReturnCreatedWithoutLocationHeaderWhenRequestIsValid")
+        void shouldReturnCreatedWithoutLocationHeaderWhenRequestIsValid() {
             when(franchiseService.createFranchise(any()))
                     .thenReturn(Mono.just(new FranchiseResponse(FRANCHISE_ID, FRANCHISE_NAME)));
 
@@ -53,7 +53,7 @@ class FranchiseControllerTest {
                     .bodyValue("{\"name\":\"" + FRANCHISE_NAME + "\"}")
                     .exchange()
                     .expectStatus().isCreated()
-                    .expectHeader().valueEquals("Location", FRANCHISES_PATH + "/" + FRANCHISE_ID)
+                    .expectHeader().doesNotExist("Location")
                     .expectBody()
                     .jsonPath("$.id").isEqualTo(FRANCHISE_ID)
                     .jsonPath("$.name").isEqualTo(FRANCHISE_NAME);

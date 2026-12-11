@@ -5,6 +5,7 @@ import com.example.epamnequitechnicaltest.franchise.dto.FranchiseResponse;
 import com.example.epamnequitechnicaltest.franchise.service.FranchiseService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
-import java.net.URI;
 import java.util.List;
 
 /**
@@ -28,8 +28,9 @@ public class FranchiseController {
     private final FranchiseService franchiseService;
 
     /**
-     * Creates a franchise and responds with 201 and a Location header pointing
-     * to the newly created resource, built from the persisted id.
+     * Creates a franchise and responds with 201 Created; the newly created
+     * franchise representation is returned in the response body only (the id
+     * is in the body, and no Location header is emitted).
      *
      * @param request the validated creation payload
      * @return a {@code Mono} emitting 201 Created with the franchise representation
@@ -39,7 +40,7 @@ public class FranchiseController {
             @Valid @RequestBody FranchiseRequest request) {
         return franchiseService.createFranchise(request)
                 .map(response -> ResponseEntity
-                        .created(URI.create("/api/v1/franchises/" + response.id()))
+                        .status(HttpStatus.CREATED)
                         .body(response));
     }
 

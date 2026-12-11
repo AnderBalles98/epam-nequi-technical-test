@@ -1,0 +1,46 @@
+package com.example.epamnequitechnicaltest.franchise.controller;
+
+import com.example.epamnequitechnicaltest.franchise.dto.BranchRequest;
+import com.example.epamnequitechnicaltest.franchise.dto.BranchResponse;
+import com.example.epamnequitechnicaltest.franchise.service.BranchService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
+
+/**
+ * HTTP adapter for branch creation. Only translates requests to the use-case
+ * contract; all business logic lives in {@link BranchService}.
+ */
+@RestController
+@RequestMapping("/api/v1/branches")
+@RequiredArgsConstructor
+public class BranchController {
+
+    private final BranchService branchService;
+
+    /**
+     * Adds a branch to the owning franchise referenced in the request body and
+     * responds with 201 Created; the newly created branch representation is
+     * returned in the response body only (the id is in the body, and no
+     * Location header is emitted).
+     *
+     * @param request the validated creation payload; carries the owning
+     *                {@code franchiseId} because the resource is not nested
+     *                under the franchise path
+     * @return a {@code Mono} emitting 201 Created with the branch representation
+     */
+    @PostMapping
+    public Mono<ResponseEntity<BranchResponse>> addBranch(
+            @Valid @RequestBody BranchRequest request) {
+        return branchService.addBranch(request.franchiseId(), request)
+                .map(response -> ResponseEntity
+                        .status(HttpStatus.CREATED)
+                        .body(response));
+    }
+}

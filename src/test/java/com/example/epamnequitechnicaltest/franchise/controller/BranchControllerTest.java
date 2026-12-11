@@ -1,0 +1,125 @@
+package com.example.epamnequitechnicaltest.franchise.controller;
+
+import com.example.epamnequitechnicaltest.franchise.dto.BranchRequest;
+import com.example.epamnequitechnicaltest.franchise.dto.BranchResponse;
+import com.example.epamnequitechnicaltest.franchise.service.BranchService;
+import com.example.epamnequitechnicaltest.shared.exception.GlobalExceptionHandler;
+import com.example.epamnequitechnicaltest.shared.exception.ResourceNotFoundException;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Mono;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@WebFluxTest(BranchController.class)
+@Import(GlobalExceptionHandler.class)
+class BranchControllerTest {
+
+    private static final Long FRANCHISE_ID = 1L;
+    private static final String BRANCHES_PATH = "/api/v1/branches";
+
+    @Autowired
+    private WebTestClient webTestClient;
+
+    @MockitoBean
+    private BranchService branchService;
+
+    @Nested
+    @DisplayName("addBranch")
+    class AddBranch {
+
+        @Test
+        @DisplayName("shouldReturnCreatedWithoutLocationHeaderWhenRequestIsValid")
+        void shouldReturnCreatedWithoutLocationHeaderWhenRequestIsValid() {
+            when(branchService.addBranch(eq(FRANCHISE_ID), any()))
+                    .thenReturn(Mono.just(new BranchResponse(10L, FRANCHISE_ID, "Sucursal Norte")));
+
+            ArgumentCaptor<BranchRequest> captor = ArgumentCaptor.forClass(BranchRequest.class);
+
+            webTestClient.post()
+                    .uri(BRANCHES_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"franchiseId\":1,\"name\":\"Sucursal Norte\"}")
+                    .exchange()
+                    .expectStatus().isCreated()
+                    .expectHeader().doesNotExist("Location")
+                    .expectBody()
+                    .jsonPath("$.id").isEqualTo(10)
+                    .jsonPath("$.franchiseId").isEqualTo(FRANCHISE_ID)
+                    .jsonPath("$.name").isEqualTo("Sucursal Norte");
+
+            verify(branchService, times(1)).addBranch(eq(FRANCHISE_ID), captor.capture());
+            assertThat(captor.getValue().franchiseId()).isEqualTo(FRANCHISE_ID);
+            assertThat(captor.getValue().name()).isEqualTo("Sucursal Norte");
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus404WhenFranchiseDoesNotExist")
+        void shouldReturnProblemDetailWithStatus404WhenFranchiseDoesNotExist() {
+            when(branchService.addBranch(eq(FRANCHISE_ID), any()))
+                    .thenReturn(Mono.error(new ResourceNotFoundException("Franchise", FRANCHISE_ID)));
+
+            webTestClient.post()
+                    .uri(BRANCHES_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"franchiseId\":1,\"name\":\"Sucursal Norte\"}")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(404)
+                    .jsonPath("$.detail").value(detail ->
+                            org.junit.jupiter.api.Assertions.assertTrue(
+                                    String.valueOf(detail).contains("Franchise")));
+
+            verify(branchService, times(1)).addBranch(eq(FRANCHISE_ID), any());
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus400WhenNameIsBlank")
+        void shouldReturnProblemDetailWithStatus400WhenNameIsBlank() {
+            webTestClient.post()
+                    .uri(BRANCHES_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"franchiseId\":1,\"name\":\"   \"}")
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(400)
+                    .jsonPath("$.detail").isNotEmpty();
+
+            verify(branchService, times(0)).addBranch(any(), any());
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus400WhenFranchiseIdIsMissing")
+        void shouldReturnProblemDetailWithStatus400WhenFranchiseIdIsMissing() {
+            webTestClient.post()
+                    .uri(BRANCHES_PATH)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"name\":\"Sucursal Norte\"}")
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(400)
+                    .jsonPath("$.detail").isNotEmpty();
+
+            verify(branchService, times(0)).addBranch(any(), any());
+        }
+    }
+}
