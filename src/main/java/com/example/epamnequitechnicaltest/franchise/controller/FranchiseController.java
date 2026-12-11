@@ -2,12 +2,15 @@ package com.example.epamnequitechnicaltest.franchise.controller;
 
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseRequest;
 import com.example.epamnequitechnicaltest.franchise.dto.FranchiseResponse;
+import com.example.epamnequitechnicaltest.franchise.dto.TopStockProductResponse;
 import com.example.epamnequitechnicaltest.franchise.service.FranchiseService;
+import com.example.epamnequitechnicaltest.franchise.service.TopStockProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,6 +29,8 @@ import java.util.List;
 public class FranchiseController {
 
     private final FranchiseService franchiseService;
+
+    private final TopStockProductService topStockProductService;
 
     /**
      * Creates a franchise and responds with 201 Created; the newly created
@@ -52,5 +57,24 @@ public class FranchiseController {
     @GetMapping
     public Mono<List<FranchiseResponse>> findAllFranchises() {
         return franchiseService.getAllFranchises();
+    }
+
+    /**
+     * CA #7 — returns the highest-stock product of every branch of the given
+     * franchise. Each row carries the branch id and branch name explicitly,
+     * as required by the product owner. A 404
+     * {@code application/problem+json} document is emitted when the franchise
+     * does not exist; when there is nothing to report, an empty JSON array
+     * is emitted with 200 OK.
+     *
+     * @param franchiseId identifier of the franchise whose branches' top-stock
+     *                    products are reported
+     * @return a {@code Mono} emitting the list of top-stock product rows,
+     *         one per branch with products
+     */
+    @GetMapping("/{franchiseId}/top-stock-products")
+    public Mono<List<TopStockProductResponse>> findTopStockProducts(
+            @PathVariable Long franchiseId) {
+        return topStockProductService.findTopStockProducts(franchiseId);
     }
 }

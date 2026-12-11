@@ -2,6 +2,7 @@ package com.example.epamnequitechnicaltest.shared.exception;
 
 import com.example.epamnequitechnicaltest.franchise.controller.FranchiseController;
 import com.example.epamnequitechnicaltest.franchise.service.FranchiseService;
+import com.example.epamnequitechnicaltest.franchise.service.TopStockProductService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,9 @@ class GlobalExceptionHandlerTest {
 
     @MockitoBean
     private FranchiseService franchiseService;
+
+    @MockitoBean
+    private TopStockProductService topStockProductService;
 
     @Nested
     @DisplayName("handleValidationErrors")

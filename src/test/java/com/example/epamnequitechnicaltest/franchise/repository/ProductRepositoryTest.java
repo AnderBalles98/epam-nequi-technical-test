@@ -1,6 +1,7 @@
 package com.example.epamnequitechnicaltest.franchise.repository;
 
 import com.example.epamnequitechnicaltest.franchise.domain.Product;
+import com.example.epamnequitechnicaltest.franchise.dto.TopStockProductResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,9 @@ import static org.mockito.Mockito.when;
  *   <li>reflection over the {@code findByFranchiseId} and {@code findByBranchIdAndFranchiseId}
  *       explicit-{@code @Query} signatures (name, raw return type, parameter count and
  *       types) — these methods JOIN {@code product} with {@code branch}, which Spring Data
- *       cannot derive from a method name;</li>
+ *       cannot derive from a method name, including {@code findTopStockProductPerBranch},
+ *       whose {@code @Query} returns the {@link TopStockProductResponse} DTO projection of
+ *       CA #7 (highest-stock product per branch, with the owning branch id and name);</li>
  *   <li>Mockito mocks of the interface whose reactive signals ({@code onNext},
  *       {@code onComplete}, {@code onError}) are asserted with StepVerifier, documenting
  *       the reactive behaviour callers depend on. Note: the mock tests pin the reactive
@@ -72,6 +75,12 @@ class ProductRepositoryTest {
             .createdAt(CREATED_AT)
             .updatedAt(UPDATED_AT)
             .build();
+
+    private static final TopStockProductResponse TOP_ROW_FIRST = new TopStockProductResponse(
+            BRANCH_ID, "Branch A", PRODUCT_ID, PRODUCT_NAME, 50L);
+
+    private static final TopStockProductResponse TOP_ROW_SECOND = new TopStockProductResponse(
+            OTHER_BRANCH_ID, "Branch B", 101L, "Product B", 20L);
 
     @Nested
     @DisplayName("interface contract")
@@ -307,6 +316,73 @@ class ProductRepositoryTest {
                     .verify();
 
             verify(repository, times(1)).findByBranchIdAndFranchiseId(BRANCH_ID, FRANCHISE_ID);
+        }
+    }
+
+    @Nested
+    @DisplayName("findTopStockProductPerBranch contract and reactive contract (Mockito mock)")
+    class FindTopStockProductPerBranch {
+
+        @Test
+        @DisplayName("findTopStockProductPerBranch takes one Long and returns Flux<TopStockProductResponse>")
+        void shouldDeclareFindTopStockProductPerBranchWithOneLongParameterAndFluxOfDtoReturn() throws NoSuchMethodException {
+            Method method = ProductRepository.class.getMethod("findTopStockProductPerBranch", Long.class);
+
+            assertThat(method.getName())
+                    .as("the explicit @Query method must keep the name findTopStockProductPerBranch")
+                    .isEqualTo("findTopStockProductPerBranch");
+            assertThat(method.getReturnType())
+                    .as("findTopStockProductPerBranch must return a raw Flux")
+                    .isEqualTo(Flux.class);
+            assertThat(method.getParameterCount())
+                    .as("findTopStockProductPerBranch must take exactly one parameter")
+                    .isEqualTo(1);
+            assertThat(method.getParameterTypes())
+                    .as("findTopStockProductPerBranch's parameter must be a Long")
+                    .containsExactly(Long.class);
+            assertThat(ResolvableType.forMethodReturnType(method).getGeneric(0).resolve())
+                    .as("findTopStockProductPerBranch must be typed as Flux<TopStockProductResponse>, not a raw Flux")
+                    .isEqualTo(TopStockProductResponse.class);
+        }
+
+        @Test
+        @DisplayName("emits one row per branch of the franchise and completes")
+        void shouldEmitTopStockRowPerBranchAndComplete() {
+            ProductRepository repository = mock(ProductRepository.class);
+            when(repository.findTopStockProductPerBranch(FRANCHISE_ID))
+                    .thenReturn(Flux.just(TOP_ROW_FIRST, TOP_ROW_SECOND));
+
+            StepVerifier.create(repository.findTopStockProductPerBranch(FRANCHISE_ID))
+                    .expectNextCount(2)
+                    .verifyComplete();
+
+            verify(repository, times(1)).findTopStockProductPerBranch(FRANCHISE_ID);
+        }
+
+        @Test
+        @DisplayName("completes without elements when the franchise has no branches with products")
+        void shouldCompleteWithoutElementsWhenFranchiseHasNoBranchesWithProducts() {
+            ProductRepository repository = mock(ProductRepository.class);
+            when(repository.findTopStockProductPerBranch(FRANCHISE_ID)).thenReturn(Flux.empty());
+
+            StepVerifier.create(repository.findTopStockProductPerBranch(FRANCHISE_ID))
+                    .verifyComplete();
+
+            verify(repository, times(1)).findTopStockProductPerBranch(FRANCHISE_ID);
+        }
+
+        @Test
+        @DisplayName("propagates the error when the query fails")
+        void shouldPropagateErrorWhenQueryFails() {
+            ProductRepository repository = mock(ProductRepository.class);
+            IllegalStateException dbFailure = new IllegalStateException("db down");
+            when(repository.findTopStockProductPerBranch(FRANCHISE_ID)).thenReturn(Flux.error(dbFailure));
+
+            StepVerifier.create(repository.findTopStockProductPerBranch(FRANCHISE_ID))
+                    .expectErrorMatches(error -> error == dbFailure)
+                    .verify();
+
+            verify(repository, times(1)).findTopStockProductPerBranch(FRANCHISE_ID);
         }
     }
 
