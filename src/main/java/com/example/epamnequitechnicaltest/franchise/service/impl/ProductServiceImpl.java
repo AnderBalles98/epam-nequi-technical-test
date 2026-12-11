@@ -55,6 +55,21 @@ public class ProductServiceImpl implements ProductService {
     }
 
     /**
+     * Deletes only after the existence check confirms the product: the delete is
+     * dependent on the check, so this is a sequential {@code flatMap} chain and NOT a
+     * {@code Mono.zip} composition — {@code zip} subscribes to its sources in parallel
+     * and could issue the delete even when the product does not exist. The sequential
+     * chain preserves "check first, then delete" while still never blocking.
+     */
+    @Override
+    public Mono<Void> deleteProduct(Long productId) {
+        return productRepository.existsById(productId)
+                .flatMap(exists -> exists
+                        ? productRepository.deleteById(productId)
+                        : Mono.error(new ResourceNotFoundException("Product", productId)));
+    }
+
+    /**
      * Resolves the single {@link reactor.core.publisher.Flux} of products for the
      * filter decision order documented on {@link ProductService#getProducts}:
      * both filters -> AND intersection; branch only; franchise only; neither -> all.

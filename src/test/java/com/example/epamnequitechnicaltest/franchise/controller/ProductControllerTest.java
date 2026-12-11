@@ -236,4 +236,45 @@ class ProductControllerTest {
             verify(productService, times(1)).getProducts(null, null);
         }
     }
+
+    @Nested
+    @DisplayName("deleteProduct")
+    class DeleteProduct {
+
+        @Test
+        @DisplayName("shouldReturnNoContentWhenProductExists")
+        void shouldReturnNoContentWhenProductExists() {
+            when(productService.deleteProduct(100L))
+                    .thenReturn(Mono.empty());
+
+            webTestClient.delete()
+                    .uri(PRODUCTS_PATH + "/100")
+                    .exchange()
+                    .expectStatus().isNoContent()
+                    .expectHeader().doesNotExist("Location")
+                    .expectBody().isEmpty();
+
+            verify(productService, times(1)).deleteProduct(100L);
+        }
+
+        @Test
+        @DisplayName("shouldReturnProblemDetailWithStatus404WhenProductDoesNotExist")
+        void shouldReturnProblemDetailWithStatus404WhenProductDoesNotExist() {
+            when(productService.deleteProduct(100L))
+                    .thenReturn(Mono.error(new ResourceNotFoundException("Product", 100L)));
+
+            webTestClient.delete()
+                    .uri(PRODUCTS_PATH + "/100")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectHeader().contentType("application/problem+json")
+                    .expectBody()
+                    .jsonPath("$.status").isEqualTo(404)
+                    .jsonPath("$.detail").value(detail ->
+                            org.junit.jupiter.api.Assertions.assertTrue(
+                                    String.valueOf(detail).contains("Product")));
+
+            verify(productService, times(1)).deleteProduct(100L);
+        }
+    }
 }

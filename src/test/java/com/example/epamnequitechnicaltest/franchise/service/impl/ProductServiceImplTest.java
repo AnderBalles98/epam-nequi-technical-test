@@ -35,6 +35,7 @@ class ProductServiceImplTest {
     private static final Long FRANCHISE_ID = 7L;
     private static final String PRODUCT_NAME = "Product A";
     private static final Long STOCK = 25L;
+    private static final Long PRODUCT_ID = 100L;
 
     @Mock
     private BranchRepository branchRepository;
@@ -119,6 +120,52 @@ class ProductServiceImplTest {
                     .verify();
 
             verify(productRepository, times(0)).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("deleteProduct")
+    class DeleteProduct {
+
+        @Test
+        @DisplayName("completes without emitting when the product exists")
+        void shouldCompleteWithoutEmittingWhenProductExists() {
+            when(productRepository.existsById(PRODUCT_ID)).thenReturn(Mono.just(true));
+            when(productRepository.deleteById(PRODUCT_ID)).thenReturn(Mono.empty());
+
+            StepVerifier.create(productService.deleteProduct(PRODUCT_ID))
+                    .expectNextCount(0)
+                    .verifyComplete();
+
+            verify(productRepository, times(1)).existsById(PRODUCT_ID);
+            verify(productRepository, times(1)).deleteById(PRODUCT_ID);
+        }
+
+        @Test
+        @DisplayName("fails with ResourceNotFoundException when the product does not exist")
+        void shouldFailWithResourceNotFoundExceptionWhenProductDoesNotExist() {
+            when(productRepository.existsById(PRODUCT_ID)).thenReturn(Mono.just(false));
+
+            StepVerifier.create(productService.deleteProduct(PRODUCT_ID))
+                    .expectErrorSatisfies(error -> assertThat(error)
+                            .isInstanceOf(ResourceNotFoundException.class)
+                            .hasMessageContaining(String.valueOf(PRODUCT_ID)))
+                    .verify();
+
+            verify(productRepository, times(1)).existsById(PRODUCT_ID);
+            verify(productRepository, times(0)).deleteById(any(Long.class));
+        }
+
+        @Test
+        @DisplayName("propagates the error when the existence check fails")
+        void shouldPropagateErrorWhenExistenceCheckFails() {
+            when(productRepository.existsById(PRODUCT_ID)).thenReturn(Mono.error(new IllegalStateException("db down")));
+
+            StepVerifier.create(productService.deleteProduct(PRODUCT_ID))
+                    .expectError(IllegalStateException.class)
+                    .verify();
+
+            verify(productRepository, times(0)).deleteById(any(Long.class));
         }
     }
 

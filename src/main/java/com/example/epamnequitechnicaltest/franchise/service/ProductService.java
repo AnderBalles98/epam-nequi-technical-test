@@ -37,4 +37,16 @@ public interface ProductService {
      * @return a {@code Mono} emitting the list of matching product responses
      */
     Mono<List<ProductResponse>> getProducts(Long branchId, Long franchiseId);
+
+    /**
+     * Deletes the product with the given identifier. When no product with that
+     * identifier exists, the returned {@code Mono} fails with a
+     * {@link com.example.epamnequitechnicaltest.shared.exception.ResourceNotFoundException}
+     * (mapped to HTTP 404 upstream). On success the {@code Mono} completes empty,
+     * per the project convention for operations without a return value.
+     *
+     * @param productId identifier of the product to delete
+     * @return a {@code Mono} completing empty on successful deletion
+     */
+    Mono<Void> deleteProduct(Long productId);
 }

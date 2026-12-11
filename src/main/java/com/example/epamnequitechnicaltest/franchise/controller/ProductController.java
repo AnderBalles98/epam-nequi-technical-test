@@ -7,8 +7,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -68,5 +70,20 @@ public class ProductController {
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) Long franchiseId) {
         return productService.getProducts(branchId, franchiseId);
+    }
+
+    /**
+     * Deletes the existing product identified by {@code productId}.
+     * Responds with 204 No Content and an empty body on success; when no
+     * product with that id exists, a 404 {@code application/problem+json}
+     * document is emitted through the global exception handler.
+     *
+     * @param productId identifier of the product to delete
+     * @return a {@code Mono} emitting 204 No Content with an empty body
+     */
+    @DeleteMapping("/{productId}")
+    public Mono<ResponseEntity<Void>> deleteProduct(@PathVariable Long productId) {
+        return productService.deleteProduct(productId)
+                .thenReturn(ResponseEntity.noContent().build());
     }
 }
