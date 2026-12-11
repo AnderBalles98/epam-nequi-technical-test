@@ -25,8 +25,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Proves, without a PostgreSQL server, that the deployment PostgreSQL script
  * ({@code docker/postgres/conf/init-postgresql.sql}) is structurally
  * equivalent to {@code schema-h2.sql}: same tables, same columns
- * (with the same type family), same unique constraints, same foreign keys,
+ * (with the same type family), same foreign keys,
  * the same stock check constraint and the same supporting indexes.
+ * Neither script declares unique constraints: name uniqueness is not a
+ * requirement of the technical test, resources are identified only by id.
  *
  * <p>The scripts are parsed with a small deterministic parser (no external SQL
  * parser dependency): comments are stripped, statements are split on {@code ;},
@@ -58,9 +60,6 @@ class SchemaScriptEquivalenceTest {
     private static final String COLUMN_BRANCH_ID = "branch_id";
     private static final String COLUMN_STOCK = "stock";
 
-    private static final String UK_FRANCHISE_NAME = "uk_franchise_name";
-    private static final String UK_BRANCH_FRANCHISE_NAME = "uk_branch_franchise_name";
-    private static final String UK_PRODUCT_BRANCH_NAME = "uk_product_branch_name";
     private static final String FK_BRANCH_FRANCHISE = "fk_branch_franchise";
     private static final String FK_PRODUCT_BRANCH = "fk_product_branch";
 
@@ -82,9 +81,6 @@ class SchemaScriptEquivalenceTest {
     private static final Pattern CREATE_INDEX = Pattern.compile(
             "^CREATE\\s+INDEX\\s+(\\w+)\\s+ON\\s+(\\w+)\\s*\\(([^)]+)\\)\\s*$");
 
-    private static final Pattern UNIQUE_CONSTRAINT = Pattern.compile(
-            "^CONSTRAINT\\s+(\\w+)\\s+UNIQUE\\s*\\(([^)]+)\\)");
-
     private static final Pattern FOREIGN_KEY_CONSTRAINT = Pattern.compile(
             "^CONSTRAINT\\s+(\\w+)\\s+FOREIGN\\s+KEY\\s*\\(([^)]+)\\)\\s*"
                     + "REFERENCES\\s+(\\w+)\\s*\\(([^)]+)\\)"
@@ -94,7 +90,6 @@ class SchemaScriptEquivalenceTest {
 
     record Table(String name,
                  Map<String, String> columns,
-                 Set<String> uniqueConstraints,
                  Set<String> foreignKeys,
                  Set<String> checkExpressions,
                  Set<String> indexes) {
@@ -155,29 +150,6 @@ class SchemaScriptEquivalenceTest {
         assertThat(postgresql.tables().get(TABLE_BRANCH).columns())
                 .as("Branch must not define a version column in %s", POSTGRESQL_SCRIPT_LOCATION)
                 .doesNotContainKey(COLUMN_VERSION);
-    }
-
-    @Test
-    @DisplayName("Both scripts declare the same named unique constraints with the same columns")
-    void shouldDeclareSameUniqueConstraintsWhenBothScriptsAreParsed() {
-        SchemaScript h2 = parseScript(H2_SCRIPT_LOCATION);
-        SchemaScript postgresql = parseScript(POSTGRESQL_SCRIPT_LOCATION);
-
-        assertThat(h2.tables().get(TABLE_FRANCHISE).uniqueConstraints())
-                .containsExactly(UK_FRANCHISE_NAME + ": " + List.of(COLUMN_NAME));
-        assertThat(h2.tables().get(TABLE_BRANCH).uniqueConstraints())
-                .containsExactly(UK_BRANCH_FRANCHISE_NAME + ": "
-                        + List.of(COLUMN_FRANCHISE_ID, COLUMN_NAME));
-        assertThat(h2.tables().get(TABLE_PRODUCT).uniqueConstraints())
-                .containsExactly(UK_PRODUCT_BRANCH_NAME + ": "
-                        + List.of(COLUMN_BRANCH_ID, COLUMN_NAME));
-
-        for (String tableName : h2.tableNames()) {
-            assertThat(postgresql.tables().get(tableName).uniqueConstraints())
-                    .as("Unique constraints of table %s must match between %s and %s",
-                            tableName, H2_SCRIPT_LOCATION, POSTGRESQL_SCRIPT_LOCATION)
-                    .containsExactlyInAnyOrderElementsOf(h2.tables().get(tableName).uniqueConstraints());
-        }
     }
 
     @Test
@@ -308,18 +280,13 @@ class SchemaScriptEquivalenceTest {
 
     private Table parseTable(String tableName, String body) {
         Map<String, String> columns = new LinkedHashMap<>();
-        Set<String> uniqueConstraints = new java.util.LinkedHashSet<>();
         Set<String> foreignKeys = new java.util.LinkedHashSet<>();
         Set<String> checkExpressions = new java.util.LinkedHashSet<>();
 
         for (String definition : splitTopLevel(body)) {
             if (definition.startsWith("CONSTRAINT")) {
-                Matcher unique = UNIQUE_CONSTRAINT.matcher(definition);
                 Matcher foreignKey = FOREIGN_KEY_CONSTRAINT.matcher(definition);
-                if (unique.find()) {
-                    uniqueConstraints.add(unique.group(1).toLowerCase(Locale.ROOT) + ": "
-                            + columnList(unique.group(2)));
-                } else if (foreignKey.matches()) {
+                if (foreignKey.matches()) {
                     String cascade = foreignKey.group(5) == null ? "" : " ON DELETE CASCADE";
                     // Groups come from a statement that was uppercased for splitting;
                     // identifiers are normalized back to lower case before recording.
@@ -354,7 +321,7 @@ class SchemaScriptEquivalenceTest {
                 }
             }
         }
-        return new Table(tableName, columns, uniqueConstraints, foreignKeys, checkExpressions, Set.of());
+        return new Table(tableName, columns, foreignKeys, checkExpressions, Set.of());
     }
 
     private String joinTokens(String[] tokens, int fromInclusive, int toExclusive) {
@@ -405,7 +372,7 @@ class SchemaScriptEquivalenceTest {
     }
 
     private Table withIndexes(Table table, Set<String> indexes) {
-        return new Table(table.name(), table.columns(), table.uniqueConstraints(),
+        return new Table(table.name(), table.columns(),
                 table.foreignKeys(), table.checkExpressions(), indexes);
     }
 }

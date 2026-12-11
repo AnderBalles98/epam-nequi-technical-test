@@ -18,8 +18,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Boots the full application against the test-only in-memory H2 datasource and
  * proves that {@code schema-h2.sql} really created the franchise, branch and
- * product tables (columns, foreign keys and unique constraints) by querying
- * H2's {@code information_schema}.
+ * product tables (columns, foreign keys, check constraint and indexes) and
+ * declares NO unique constraints (name uniqueness is not a product requirement;
+ * resources are identified only by their id) by querying H2's
+ * {@code information_schema}.
  */
 @SpringBootTest(classes = EpamNequiTechnicalTestApplication.class)
 @Import(TestSchemaConfiguration.class)
@@ -124,17 +126,6 @@ class SchemaH2InitializationTest {
     }
 
     @Test
-    @DisplayName("Schema script declares the two unique constraints on names")
-    void shouldCreateUniqueConstraintsWhenSchemaScriptRuns() {
-        String sql = CONSTRAINTS_SQL.formatted("UNIQUE");
-
-        Set<String> uniqueConstraints = queryColumnNames(sql, "CONSTRAINT_NAME");
-
-        assertThat(uniqueConstraints).contains(
-                "UK_FRANCHISE_NAME", "UK_BRANCH_FRANCHISE_NAME", "UK_PRODUCT_BRANCH_NAME");
-    }
-
-    @Test
     @DisplayName("Branch foreign key points to franchise via the franchise_id column")
     void shouldReferenceFranchiseIdColumnWhenInspectingBranchForeignKey() {
         String sql = CONSTRAINT_COLUMNS_SQL.formatted("FK_BRANCH_FRANCHISE");
@@ -145,23 +136,18 @@ class SchemaH2InitializationTest {
     }
 
     @Test
-    @DisplayName("Unique constraint uk_branch_franchise_name covers franchise_id and name")
-    void shouldCoverFranchiseIdAndNameWhenInspectingBranchUniqueConstraintColumns() {
-        String sql = CONSTRAINT_COLUMNS_SQL.formatted("UK_BRANCH_FRANCHISE_NAME");
+    @DisplayName("Schema script declares no unique constraints on any table (names are not unique by design)")
+    void shouldDeclareNoUniqueConstraintsWhenSchemaScriptRuns() {
+        String sql = """
+                SELECT TABLE_NAME, CONSTRAINT_NAME FROM information_schema.table_constraints
+                WHERE TABLE_SCHEMA = 'PUBLIC' AND CONSTRAINT_TYPE = 'UNIQUE'
+                """;
 
-        Set<String> columns = queryColumnNames(sql);
+        Set<String> uniqueConstraints = queryColumnNames(sql, "TABLE_NAME");
 
-        assertThat(columns).containsExactlyInAnyOrder("FRANCHISE_ID", "NAME");
-    }
-
-    @Test
-    @DisplayName("Unique constraint uk_product_branch_name covers branch_id and name")
-    void shouldCoverBranchIdAndNameWhenInspectingProductUniqueConstraintColumns() {
-        String sql = CONSTRAINT_COLUMNS_SQL.formatted("UK_PRODUCT_BRANCH_NAME");
-
-        Set<String> columns = queryColumnNames(sql);
-
-        assertThat(columns).containsExactlyInAnyOrder("BRANCH_ID", "NAME");
+        assertThat(uniqueConstraints)
+                .as("Name uniqueness is not a requirement; resources are identified only by id")
+                .isEmpty();
     }
 
     @Test
